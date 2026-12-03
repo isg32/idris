@@ -7,13 +7,15 @@ import 'package:path/path.dart' as p;
 
 import 'net.dart';
 
-/// NewPipe's extractor on Linux: the Java helper in linux/extractor (the
-/// same library the Android app uses), started once and kept running, so
-/// each track waits on YouTube and not on Java starting.
+/// NewPipe's extractor on Linux and macOS: the Java helper in
+/// linux/extractor (the same library the Android app uses), started once
+/// and kept running, so each track waits on YouTube and not on Java
+/// starting.
 ///
 /// It speaks one JSON object per line (see Extractor.java). In the AppImage
-/// it's `$APPDIR/extractor`, with its own trimmed Java runtime; a
-/// development build uses the system's `java` and the Gradle output.
+/// it's `$APPDIR/extractor`, in the Mac app `Contents/Resources/extractor`,
+/// each with its own trimmed Java runtime; a development build uses the
+/// system's `java` and the Gradle output.
 class DesktopExtractor {
   DesktopExtractor._();
 
@@ -93,15 +95,19 @@ class DesktopExtractor {
     }
   }
 
-  /// The Java to run and its classpath: the AppImage's bundled runtime
-  /// beside the app, else (developing) the system's and Gradle's output.
+  /// The Java to run and its classpath: the AppImage's or Mac app's
+  /// bundled runtime, else (developing) the system's and Gradle's output.
   static (String, String) _locate() {
     // In the AppImage it's at the top ($APPDIR/extractor), where
-    // linuxdeploy leaves its Java runtime alone; beside the app otherwise.
+    // linuxdeploy leaves its Java runtime alone; in the Mac app it's in
+    // Contents/Resources (the program is Contents/MacOS/Idris); beside the
+    // app otherwise.
     final appDir = Platform.environment['APPDIR'];
+    final exeDir = p.dirname(Platform.resolvedExecutable);
     final bundled = [
       if (appDir != null) p.join(appDir, 'extractor'),
-      p.join(p.dirname(Platform.resolvedExecutable), 'extractor'),
+      if (Platform.isMacOS) p.join(p.dirname(exeDir), 'Resources', 'extractor'),
+      p.join(exeDir, 'extractor'),
     ].firstWhere((d) => Directory(d).existsSync(), orElse: () => '');
     if (bundled.isNotEmpty) {
       return (

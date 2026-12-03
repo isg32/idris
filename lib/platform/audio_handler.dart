@@ -576,7 +576,8 @@ Future<IdrisAudioHandler> initAudio({
   final service =
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.linux);
+          defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.macOS);
   if (!service) return make();
   try {
     return await AudioService.init(

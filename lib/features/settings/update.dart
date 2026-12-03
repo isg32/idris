@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +9,7 @@ import '../../core/widgets/v_buttons.dart';
 import '../../core/widgets/v_glass.dart';
 import '../../core/widgets/v_ink.dart';
 import '../../core/widgets/v_progress.dart';
+import '../../platform/os.dart';
 import '../../platform/updater.dart';
 
 /// A short line for where an update is.
@@ -191,11 +190,12 @@ class _UpdateSheet extends ConsumerWidget {
       UpdateInstalling(:final confirming) => _Progress(
         label: confirming
             ? 'Confirm on the screen Android shows'
-            : Platform.isLinux
+            : isDesktop
             ? 'Installing…'
             : 'Installing… Idris closes when it’s done',
       ),
-      // The AppImage replaced itself: the new Idris starts on a restart.
+      // The AppImage or Mac app replaced itself: the new Idris starts on a
+      // restart.
       UpdateRestartNeeded() => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

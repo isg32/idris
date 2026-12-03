@@ -19,6 +19,8 @@ import 'platform/audio_handler.dart';
 import 'platform/cache_manager.dart';
 import 'platform/covers.dart';
 import 'platform/local_music.dart';
+import 'platform/mac_updater.dart';
+import 'platform/os.dart';
 import 'platform/crash_log.dart';
 import 'platform/desktop_entry.dart';
 import 'platform/lyrics.dart';
@@ -34,9 +36,11 @@ Future<void> main() async {
     ..install();
   ErrorWidget.builder = quietErrorWidget;
   _registerFontLicences();
-  // On Linux, just_audio plays through libmpv (media_kit).
+  // On a desktop, just_audio plays through libmpv (media_kit), which
+  // plays every stream and file the phone does (macOS's own player can't
+  // play WebM or Opus).
+  if (isDesktop) JustAudioMediaKit.ensureInitialized(linux: true, macOS: true);
   if (Platform.isLinux) {
-    JustAudioMediaKit.ensureInitialized(linux: true);
     // Media controls on Linux: MPRIS on the session bus, which media keys,
     // playerctl and desktop media widgets talk to.
     AudioServiceMpris.init(
@@ -55,7 +59,7 @@ Future<void> main() async {
   final library = Library(AppDatabase());
   final local = LocalMusic(
     library,
-    Platform.isLinux ? DiskLocalMusic() : ChannelLocalMusic(),
+    isDesktop ? DiskLocalMusic() : ChannelLocalMusic(),
   );
   final cache = CacheManager(library, local: local);
   final covers = Covers();
@@ -94,6 +98,8 @@ Future<void> main() async {
   unawaited(CrashLog.instance.checkLastRun());
   // Run as an AppImage: be in the desktop's app menu.
   if (Platform.isLinux) unawaited(registerDesktopEntry());
+  // The Idris an update replaced, kept until now as it was still running.
+  if (Platform.isMacOS) unawaited(MacUpdatePlatform.running()?.tidy());
 }
 
 /// Doto and Inter are bundled under the SIL Open Font License.

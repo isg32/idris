@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/db/database.dart';
 import '../data/library.dart';
+import 'os.dart';
 
 /// Tracks from folders on the phone have IDs like `local:3f2a…`, so they
 /// can share the [Tracks] table (and the player, queue and covers) with
@@ -21,11 +22,10 @@ bool isLocal(String videoId) => videoId.startsWith(localPrefix);
 
 /// What the local list is called: "On this phone", or on a PC "On this
 /// computer".
-String get localLabel =>
-    Platform.isLinux ? 'On this computer' : 'On this phone';
+String get localLabel => isDesktop ? 'On this computer' : 'On this phone';
 
 /// [localLabel] in one word, for a tablet's rail.
-String get localShortLabel => Platform.isLinux ? 'Computer' : 'Phone';
+String get localShortLabel => isDesktop ? 'Computer' : 'Phone';
 
 /// The ID for the file at [uri]: stable, so plays and covers stay with it.
 String localId(String uri) =>

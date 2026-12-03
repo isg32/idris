@@ -28,6 +28,7 @@ dependencies:
   crypto: ^3.0.6
   just_audio_media_kit: ^2.1.0
   media_kit_libs_linux: ^1.2.1
+  media_kit_libs_macos_audio: ^1.1.4
   audio_metadata_reader: ^1.8.1
   audio_service_mpris: ^1.0.0-beta.4
 
@@ -72,3 +73,7 @@ flutter_launcher_icons:
   adaptive_icon_foreground: assets/icon/foreground.png
   adaptive_icon_monochrome: assets/icon/monochrome.png
   min_sdk_android: 21
+  # On a rounded tile with a margin, as macOS icons are.
+  macos:
+    generate: true
+    image_path: assets/icon/macos.png

@@ -1,7 +1,8 @@
 name: Build and release
 
-# Builds signed APKs (one per ABI) and the Linux AppImage on every push to
-# main and publishes them as a GitHub release tagged v<version>-<short sha>,
+# Builds signed APKs (one per ABI), the Linux AppImage and the macOS app on
+# every push to main and publishes them as a GitHub release tagged
+# v<version>-<short sha>,
 # with update.json, which
 # installed copies of Idris read to update themselves (lib/platform/updater.dart).
 # Bump the version in pubspec.yaml on every push: a release whose
@@ -20,6 +21,8 @@ on:
   push:
     branches:
       - main
+      # Builds only, no release: for trying the Mac build.
+      - macos
 
 permissions:
   contents: write
@@ -60,8 +63,42 @@ jobs:
           path: build/appimage/Idris-x86_64.AppImage
           if-no-files-found: error
 
+  # The Mac app (macos/build_dmg.sh): the Flutter build, the NewPipe helper
+  # with a trimmed Java runtime, signed ad hoc; a .dmg to install it and a
+  # zip that installed copies update from. Apple Silicon only, as the
+  # runner is.
+  dmg:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build the app
+        run: macos/build_dmg.sh build/dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg
+          path: |
+            build/dmg/Idris-macOS-arm64.dmg
+            build/dmg/Idris-macOS-arm64.zip
+          if-no-files-found: error
+
   build-and-release:
-    needs: appimage
+    needs: [appimage, dmg]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: deployment
     steps:
@@ -132,10 +169,18 @@ jobs:
           name: appimage
           path: build/appimage
 
+      # The Mac app from the dmg job: the .dmg goes in the release, the zip
+      # in update.json too.
+      - uses: actions/download-artifact@v4
+        with:
+          name: dmg
+          path: build/dmg
+
       # update.json is what Idris reads to update itself (lib/platform/updater.dart):
       # each APK's URL, size, SHA-256 and versionCode (read from the APK, since
       # --split-per-abi adds 1000 × the ABI), the AppImage's (linux-x86_64, by
-      # build number), and the commits since the last release as "What's new".
+      # build number), the Mac app's zip (macos-arm64, by build number too),
+      # and the commits since the last release as "What's new".
       - name: Write the update manifest
         env:
           TAG: v${{ steps.version.outputs.VERSION }}-${{ steps.version.outputs.SHA }}
@@ -180,6 +225,15 @@ jobs:
               "size": os.path.getsize(appimage),
               "versionCode": build,
           }
+          # The Mac app, as the zip it updates from (the .dmg is for the
+          # first install).
+          mac = "build/dmg/Idris-macOS-arm64.zip"
+          apks["macos-arm64"] = {
+              "url": f"https://github.com/{repo}/releases/download/{tag}/Idris-macOS-arm64.zip",
+              "sha256": hashlib.sha256(open(mac, "rb").read()).hexdigest(),
+              "size": os.path.getsize(mac),
+              "versionCode": build,
+          }
           manifest = {
               "version": version,
               "build": apks["arm64-v8a"]["versionCode"] % 1000,
@@ -222,10 +276,12 @@ jobs:
             **Commit:** ${{ steps.version.outputs.SHA }}
             **Message:** ${{ steps.version.outputs.MESSAGE }}
 
-            For most phones: `app-arm64-v8a-release.apk`. On Linux: `Idris-x86_64.AppImage` (`chmod +x` it, then run it).
+            For most phones: `app-arm64-v8a-release.apk`. On Linux: `Idris-x86_64.AppImage` (`chmod +x` it, then run it). On a Mac (Apple Silicon): `Idris-macOS-arm64.dmg` (see the README to open it the first time).
           files: |
             build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
             build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
             build/app/outputs/flutter-apk/app-x86_64-release.apk
             build/app/outputs/flutter-apk/update.json
             build/appimage/Idris-x86_64.AppImage
+            build/dmg/Idris-macOS-arm64.dmg
+            build/dmg/Idris-macOS-arm64.zip

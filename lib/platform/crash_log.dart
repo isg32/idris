@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'os.dart';
+
 const _files = MethodChannel('idris/files');
 
 /// A problem worth showing the person: what happened, and the full log.
@@ -150,7 +152,7 @@ class CrashLog {
   /// Saves [log] to the phone's Downloads folder; returns where.
   Future<String> saveToDownloads(String log) async {
     final name = 'idris-log-${_stamp(DateTime.now())}.txt';
-    if (Platform.isLinux) {
+    if (isDesktop) {
       // A desktop's Downloads folder is a plain folder.
       final dir =
           await getDownloadsDirectory() ??

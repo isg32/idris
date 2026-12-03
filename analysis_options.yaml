@@ -6,6 +6,7 @@ analyzer:
     - "**/*.g.dart"
     - android/**
     - linux/**
+    - macos/**
   language:
     strict-casts: true
     strict-raw-types: true

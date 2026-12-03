@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import 'appimage_updater.dart';
+import 'mac_updater.dart';
 import 'updater_channel.dart';
 
 /// Where each release's `update.json` is: the latest GitHub release of the
@@ -45,10 +46,12 @@ class UpdateRelease {
   static UpdateRelease? fromManifest(Map<String, Object?> j, String? abi) {
     final apks = j['apks'];
     if (apks is! Map) return null;
-    // An Android phone of another ABI can fall back to arm64's APK; a PC
-    // (linux-x86_64) takes only its own AppImage, never an APK.
-    final linux = abi != null && abi.startsWith('linux');
-    final apk = linux
+    // An Android phone of another ABI can fall back to arm64's APK; a
+    // computer (linux-x86_64, macos-arm64) takes only its own build, never
+    // an APK.
+    final computer =
+        abi != null && (abi.startsWith('linux') || abi.startsWith('macos'));
+    final apk = computer
         ? apks[abi]
         : apks[abi ?? 'arm64-v8a'] ?? apks['arm64-v8a'];
     if (apk is! Map) return null;
@@ -682,9 +685,12 @@ class _Saved {
 UpdateDeps? phoneUpdateDeps() {
   final UpdatePlatform? platform = Platform.isAndroid
       ? ChannelUpdatePlatform()
-      // Only the AppImage updates itself; a development build doesn't.
+      // Only the AppImage and the Mac app from the release update
+      // themselves; a development build doesn't.
       : Platform.isLinux
       ? AppImageUpdatePlatform.running()
+      : Platform.isMacOS
+      ? MacUpdatePlatform.running()
       : null;
   if (platform == null) return null;
   return UpdateDeps(
