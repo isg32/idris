@@ -5,6 +5,3 @@
 # Xcode-related
 **/dgph
 **/xcuserdata/
-
-# Written by Flutter on pub get.
-/Flutter/GeneratedPluginRegistrant.swift

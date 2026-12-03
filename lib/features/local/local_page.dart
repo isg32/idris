@@ -49,9 +49,9 @@ class _LocalPageState extends ConsumerState<LocalPage> {
 
   @override
   Widget build(BuildContext context) {
-    final tracks = ref.watch(localTracksProvider).orNull ?? const <Track>[];
-    final folders = ref.watch(localFoldersProvider).orNull ?? const [];
-    final counts = ref.watch(localCountsProvider).orNull ?? const {};
+    final tracks = ref.watch(localTracksProvider).value ?? const <Track>[];
+    final folders = ref.watch(localFoldersProvider).value ?? const [];
+    final counts = ref.watch(localCountsProvider).value ?? const {};
     final music = ref.read(localMusicProvider);
     final total = tracks.fold<int>(0, (a, t) => a + t.durationMs);
     final mini = ref.watch(sessionProvider.select((s) => s.active));
@@ -228,7 +228,7 @@ class LocalCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tracks = ref.watch(localTracksProvider).orNull ?? const <Track>[];
+    final tracks = ref.watch(localTracksProvider).value ?? const <Track>[];
     return VCard(
       onTap: onTap,
       child: Row(

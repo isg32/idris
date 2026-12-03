@@ -22,7 +22,6 @@ import '../../core/widgets/v_progress.dart';
 import '../../data/library.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
-import '../../platform/files.dart';
 import '../../platform/quality.dart';
 import '../../platform/youtube.dart';
 import '../common.dart';
@@ -36,9 +35,9 @@ class SettingsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(settingsProvider).orNull ?? const Settings();
+    final s = ref.watch(settingsProvider).value ?? const Settings();
     final storage = ref.watch(storageProvider);
-    final glyph = ref.watch(glyphAvailableProvider).orNull ?? false;
+    final glyph = ref.watch(glyphAvailableProvider).value ?? false;
     final library = ref.read(libraryProvider);
     void set(String key, String value) =>
         unawaited(library.setPref(key, value));
@@ -433,19 +432,24 @@ Future<void> _confirmClear(BuildContext context, WidgetRef ref, int bytes) =>
 Future<void> _export(BuildContext context, WidgetRef ref) async {
   final json = await ref.read(libraryProvider).exportJson();
   try {
-    await saveFileAs(
-      title: 'Export library',
+    final path = await FilePicker.saveFile(
+      dialogTitle: 'Export library',
       fileName: 'idris-library.json',
       mimeType: 'application/json',
       bytes: utf8.encode(json),
     );
+    if (path == null) return;
   } on Object {
     await Clipboard.setData(ClipboardData(text: json));
   }
 }
 
 Future<void> _import(BuildContext context, WidgetRef ref) async {
-  final path = await pickFilePath(type: FileType.custom, extensions: ['json']);
+  final picked = await FilePicker.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: ['json'],
+  );
+  final path = picked.isEmpty ? null : picked.first.path;
   if (path == null) return;
   final library = ref.read(libraryProvider);
   try {

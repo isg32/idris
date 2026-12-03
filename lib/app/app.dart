@@ -62,8 +62,8 @@ class _IdrisAppState extends ConsumerState<IdrisApp>
   /// the app is in front (Nothing allows nothing else).
   void _syncGlyph() {
     final on =
-        (ref.watch(settingsProvider).orNull?.glyph ?? false) &&
-        (ref.watch(playingProvider).orNull ?? false) &&
+        (ref.watch(settingsProvider).value?.glyph ?? false) &&
+        (ref.watch(playingProvider).value ?? false) &&
         _life == AppLifecycleState.resumed;
     if (on) {
       unawaited(GlyphBreath.instance.start());

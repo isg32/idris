@@ -9,7 +9,7 @@
 ![Version](https://img.shields.io/badge/version-2.4.2-000000?style=flat-square)
 ![Release](https://img.shields.io/github/v/release/isg32/idris?style=flat-square&color=000000&label=release)
 ![Flutter](https://img.shields.io/badge/Flutter-3.47-000000?style=flat-square&logo=flutter&logoColor=white)
-![Platform](https://img.shields.io/badge/platform-Android%20%C2%B7%20Linux-000000?style=flat-square&logo=android&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Android%20%C2%B7%20Linux%20%C2%B7%20macOS-000000?style=flat-square&logo=android&logoColor=white)
 ![License](https://img.shields.io/badge/license-GPL--3.0-000000?style=flat-square)
 
 </div>
@@ -56,7 +56,7 @@ Idris is a personal, sideloaded app, not distributed through the Play Store.
 | **Covers** | Every track shows its YouTube picture, cropped square, in lists, on Home and in the mini player, and blurred behind the player (Settings › Artwork, on by default). A playlist's cover is a mosaic of its first four tracks. Long-press a track or playlist (or tap a playlist's cover) to choose a picture from the phone instead; it's copied into Idris. All saved on the phone, so they show offline. |
 | **Crash reports** | An unexpected error shows a calm popup with the log, *Copy log* and *Save to Downloads*. A crash on the Android side is shown on the next launch. |
 | **Updates** | Idris updates itself from GitHub Releases: it checks at launch and every 6 hours (or from *Settings › Check for updates*), shows a card on Home and in Settings, downloads with progress (resuming after a drop), checks the size, SHA-256 and signer, and installs through Android's PackageInstaller. After the first update, Android installs the next ones without its confirm screen. *What's new* shows once afterwards. |
-| **Linux** | The same app on a Linux desktop, from the same code: YouTube streams found by the same NewPipe extractor (a small Java helper), audio through libmpv, and "On this computer" for folders of music on disk. |
+| **Linux and macOS** | The same app on a Linux desktop or an Intel Mac (macOS 12 Monterey or later), from the same code: YouTube streams found by the same NewPipe extractor (a small Java helper), audio through libmpv, and "On this computer" for folders of music on disk. |
 | **Layouts** | Three, by window size: mobile (tab bar and mini player), tablet (a rail of sections, also a phone on its side, where the player puts its controls and the lyrics or cover side by side) and desktop (a sidebar with the playlists, pages in columns, a now-playing bar). |
 | **Glyph** | Optional, on Nothing phones: a slow breathing pulse on the strip while audio plays. |
 
@@ -89,7 +89,7 @@ Narrower, the tablet layout: a rail of sections instead of the sidebar.
 
 ## Architecture
 
-Idris is a Flutter app (Cupertino widgets only, no Material) for Android and Linux. On Android a thin native Kotlin layer runs NewPipe's extractor, the folder picker, the updater and crash files; on Linux NewPipe's extractor runs as a small Java helper (`linux/extractor`) and audio plays through libmpv.
+Idris is a Flutter app (Cupertino widgets only, no Material) for Android, Linux and macOS. On Android a thin native Kotlin layer runs NewPipe's extractor, the folder picker, the updater and crash files; on Linux and macOS NewPipe's extractor runs as a small Java helper (`linux/extractor`) and audio plays through libmpv.
 
 ```mermaid
 flowchart TB
@@ -171,11 +171,14 @@ Checked by tests on every run:
 | `lib/features/` | Home, Library, Playlist, Player (panel, sheets, mini player), Settings, About, Onboarding |
 | `android/app/src/main/kotlin/` | `YouTubeChannel` (NewPipe), `CrashFiles` (native crashes, Downloads), `Updater` (PackageInstaller), `LocalMusic` (folder picker, tags, embedded art) |
 | `lib/core/layout.dart`, `lib/app/desktop.dart` | the three layouts by window size; the tablet and desktop frame (sidebar or rail, now-playing bar) |
-| `lib/platform/desktop_extractor.dart`, `linux/extractor/` | NewPipe on Linux: the Java helper and how Idris talks to it |
+| `lib/platform/desktop_extractor.dart`, `linux/extractor/` | NewPipe on Linux and macOS: the Java helper and how Idris talks to it |
 | `linux/` | the Linux desktop runner |
 | `linux/build_appimage.sh` | builds `Idris-x86_64.AppImage` (by hand and in CI) |
 | `lib/platform/appimage_updater.dart` | the AppImage replacing itself in place, and restarting |
 | `lib/platform/desktop_entry.dart` | the AppImage putting itself in the app menu |
+| `macos/` | the macOS runner (not sandboxed: it runs the Java helper and replaces itself to update) |
+| `macos/build_dmg.sh` | builds `Idris-macOS-x86_64.dmg` and the zip it updates from (by hand and in CI), and checks nothing in it needs a newer macOS than 12 (`macos/check_min_macos.py`) |
+| `lib/platform/mac_updater.dart` | the Mac app swapping in a new copy of itself, and restarting |
 | `lib/platform/lyrics.dart`, `lib/features/player/lyrics_view.dart` | lyrics: LRC, YouTube titles as songs, LRCLIB, the cache; the view in the player |
 | `tool/live_playlist_test.dart` | a by-hand check against real YouTube playlists |
 
@@ -189,6 +192,7 @@ Checked by tests on every run:
 - Android SDK 36 and JDK 17
 - Any recent Android phone; a Nothing phone for the Glyph pulse
 - For Linux: GTK 3, libmpv, clang, CMake and Ninja (e.g. `gtk3 mpv clang cmake ninja` on Arch)
+- For macOS: a Mac with Xcode, and a JDK 17 for x64 (see [macOS](#macos); libmpv comes with the `media_kit_libs_macos_audio` package)
 
 ### Build and run
 
@@ -231,6 +235,7 @@ check update.json ──► newer versionCode for this ABI? ──► card on Ho
 
 - Android closes the running app while it replaces it, so playback stops for the install; it's back with one tap on the notification.
 - **The Linux AppImage updates itself too,** from update.json's `linux-x86_64` entry (its version is the build number, the pubspec's `+N`, kept in step with `kAppBuild` by `test/version_test.dart`). It downloads the new AppImage, checks its size and SHA-256, copies it beside the running one and renames it over it (atomic, so a failed update never leaves a broken app), then offers **Restart Idris**. A PC never takes an Android APK, whatever update.json holds. Development builds (not run as an AppImage) don't update themselves.
+- **The Mac app updates itself the same way,** from update.json's `macos-x86_64` entry (also by build number): a zip of `Idris.app`, which it unpacks beside itself and swaps in by renaming, keeping the old copy aside until the next launch removes it; then **Restart Idris**. It doesn't update itself when it's opened from the disk image, or from Downloads while still quarantined (macOS runs a read-only copy then): drag it to Applications first.
 - An update must be signed with the same key as the installed app. A copy signed with another key (a debug build) is told to reinstall once from GitHub.
 - Copies older than 1.2.0 have no updater: install 1.2.0 by hand once, and later versions come by themselves.
 - To test against a local server: `flutter build apk --release --split-per-abi --target-platform android-arm64 --dart-define=IDRIS_UPDATE_URL=http://127.0.0.1:8765/update.json` and `adb reverse tcp:8765 tcp:8765`. The server must support Range requests.
@@ -247,7 +252,7 @@ adb shell settings put global nt_glyph_interface_debug_enable 1
 
 Signed APKs are attached to every [release](https://github.com/isg32/idris/releases). For most phones, use `app-arm64-v8a-release.apk`. Everything Idris keeps stays on the phone.
 
-On Linux, use `Idris-x86_64.AppImage` from the same release: see [Linux (AppImage)](#linux-appimage).
+On Linux, use `Idris-x86_64.AppImage` from the same release: see [Linux (AppImage)](#linux-appimage). On a Mac, `Idris-macOS-x86_64.dmg`: see [macOS](#macos).
 
 ### Linux (AppImage)
 
@@ -298,7 +303,7 @@ EOF
 
 **Where things are.** The library, cached audio, covers and the updater's notes live in `~/.local/share/com.isg32.idris/`. A crash log saved from the crash popup goes to `~/Downloads`. To uninstall, remove that folder, the AppImage, and its launcher entry and icon (the two files above).
 
-**Build it yourself** with `linux/build_appimage.sh [output dir]`, which is what CI runs. It needs the Linux build requirements above, JDK 17 (for jlink) and libmpv (`libmpv-dev` on Debian/Ubuntu), and downloads linuxdeploy once into `build/appimage-tools`. Its launcher looks in the system's libraries first and falls back to the bundled ones, so the desktop's GTK always gets its own (a bundled older library had broken GTK on Arch).
+**Build it yourself** with `linux/build_appimage.sh [output dir]`, which is what CI runs. It needs the Linux build requirements above, JDK 17 (for jlink) and libmpv (`libmpv-dev` on Debian/Ubuntu), and downloads linuxdeploy once into `build/appimage-tools`. Its launcher looks in Idris's own libraries first (SQLite among them, which Mint and Ubuntu don't have under the name it's opened by), then the system's, then the bundled ones, so the desktop's GTK always gets its own (a bundled older library had broken GTK on Arch).
 
 **Try an update locally.** Build an older Idris that asks a local server, run it as if it were the installed AppImage, and serve a newer AppImage with an `update.json` (its `linux-x86_64` entry: the AppImage's URL, size, SHA-256, and its build number as `versionCode`):
 
@@ -309,6 +314,34 @@ APPIMAGE=/path/to/an/old/Idris-x86_64.AppImage build/linux/x64/release/bundle/id
 ```
 
 The server must answer Range requests (Python's `http.server` doesn't). After **Restart Idris**, the file at `APPIMAGE` is the newer AppImage, running.
+
+### macOS
+
+For Intel Macs on macOS 12 Monterey or later (Flutter's minimum), including older Macs running Monterey through OpenCore Legacy Patcher. Like the AppImage, it carries its own NewPipe helper (with a trimmed Java runtime) and libmpv. Media keys and the Now Playing controls work with it.
+
+**Install**, once. It's signed ad hoc, not with a paid Apple Developer ID, so macOS can't vouch for it. Downloaded with `curl`, it isn't quarantined and opens like any app:
+
+```sh
+curl -L -o ~/Downloads/Idris.dmg \
+  https://github.com/isg32/idris/releases/latest/download/Idris-macOS-x86_64.dmg
+open ~/Downloads/Idris.dmg
+```
+
+Drag **Idris** to **Applications**, eject the disk image, and open Idris from Applications or Spotlight.
+
+Downloaded with a browser instead, macOS says Idris is "from an unidentified developer" or "damaged". Right-click (or Control-click) Idris in Applications, choose **Open**, then **Open** again; or clear the quarantine flag once:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Idris.app
+```
+
+**Updates** come from the same releases: a card on Home and Settings › Check for updates, then **Update**, then **Restart Idris**. Idris replaces itself where it is, so keep it in Applications (or `~/Applications`), not on the disk image.
+
+**Where things are.** The library, cached audio, covers and the updater's notes live in `~/Library/Application Support/com.isg32.idris/`. A crash log saved from the crash popup goes to `~/Downloads`. To uninstall, quit Idris and remove `/Applications/Idris.app` and that folder.
+
+**Build it yourself** on a Mac with `macos/build_dmg.sh [output dir]`, which is what CI runs. It needs Xcode, Flutter and `JAVA_HOME` set to a JDK 17 for x64 (on Apple Silicon it runs under Rosetta), and leaves `Idris-macOS-x86_64.dmg` and `Idris-macOS-x86_64.zip` in `build/dmg`. It fails if anything in the app needs a newer macOS than 12.
+
+To develop, `flutter run -d macos` uses the system's `java` and the helper built by `./linux/extractor/gradlew -p linux/extractor installDist`, run from the repo root.
 
 ---
 

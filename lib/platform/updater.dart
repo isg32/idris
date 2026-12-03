@@ -234,8 +234,6 @@ class Updater extends Notifier<UpdateState> {
 
   @override
   UpdateState build() {
-    _disposed = false;
-    ref.onDispose(() => _disposed = true);
     _deps = ref.read(updateDepsProvider);
     final deps = _deps;
     if (deps == null) return const UpdateUnsupported();
@@ -250,12 +248,8 @@ class Updater extends Notifier<UpdateState> {
   /// just stops.
   @override
   set state(UpdateState value) {
-    if (!_disposed) super.state = value;
+    if (ref.mounted) super.state = value;
   }
-
-  /// Riverpod 3's `ref.mounted`, kept here as the Mac app's Riverpod 2
-  /// (macos/mojave) has none.
-  bool _disposed = false;
 
   Future<Directory> _folder() async {
     final d = _dir ??= Directory('${(await _deps!.dir()).path}/updates');

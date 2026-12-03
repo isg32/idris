@@ -25,9 +25,9 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final playlists = ref.watch(playlistsProvider).orNull;
-    final added = ref.watch(recentlyAddedProvider).orNull ?? const [];
-    final played = ref.watch(recentlyPlayedProvider).orNull ?? const [];
+    final playlists = ref.watch(playlistsProvider).value;
+    final added = ref.watch(recentlyAddedProvider).value ?? const [];
+    final played = ref.watch(recentlyPlayedProvider).value ?? const [];
     final lastSync = ref.watch(lastSyncProvider);
 
     Future<void> refresh() async {

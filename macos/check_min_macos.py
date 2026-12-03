@@ -1,10 +1,10 @@
-"""Fails if anything in the app needs a newer macOS than Mojave.
+"""Fails if anything in the app needs a newer macOS than it supports.
 
 Reads the minimum macOS of every Intel (x86_64) program and library in the
 app (LC_BUILD_VERSION or LC_VERSION_MIN_MACOSX), which is what decides
-whether macOS 10.14 will load it. Used by macos/build_dmg.sh.
+whether an older macOS will load it. Used by macos/build_dmg.sh.
 
-Usage: python3 check_min_macos.py Idris.app [max, default 10.14]
+Usage: python3 check_min_macos.py Idris.app [max, default 12.0]
 """
 import os
 import struct
@@ -45,7 +45,7 @@ def slices(data):
 
 def main():
     app = sys.argv[1]
-    limit = tuple(int(x) for x in (sys.argv[2] if len(sys.argv) > 2 else "10.14").split("."))
+    limit = tuple(int(x) for x in (sys.argv[2] if len(sys.argv) > 2 else "12.0").split("."))
     checked, intel, bad = 0, 0, []
     for root, _, files in os.walk(app):
         for name in files:

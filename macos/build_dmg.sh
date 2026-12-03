@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 #
-# Builds Idris for Intel Macs on macOS 10.14 Mojave and later:
-# Idris-macOS-x86_64.dmg to install it (drag Idris to Applications) and
-# Idris-macOS-x86_64.zip, the same app that installed copies download to
-# update themselves (lib/platform/mac_updater.dart). Used by
-# .github/workflows/release.yml and by hand, on a Mac.
+# Builds Idris for Intel Macs on macOS 12 Monterey and later (Flutter's
+# minimum): Idris-macOS-x86_64.dmg to install it (drag Idris to
+# Applications) and Idris-macOS-x86_64.zip, the same app that installed
+# copies download to update themselves (lib/platform/mac_updater.dart).
+# Used by .github/workflows/release.yml and by hand, on a Mac.
 #
-# Mojave needs Flutter 3.32 (the last whose engine runs on 10.14), so run
-# macos/mojave/prepare.sh first, and a Java runtime built for 10.12+:
-# Temurin 17.0.17 for x64 (17.0.18 and later need macOS 11), given as
-# JAVA_HOME. On Apple Silicon, that JDK runs under Rosetta.
+# The Java runtime is made from the JDK in JAVA_HOME, which must be an x64
+# JDK 17 for it to run on Intel (on Apple Silicon, that JDK runs under
+# Rosetta).
 #
 # Inside Idris.app, as in the AppImage:
 #   Contents/MacOS/Idris            the Flutter app
@@ -22,8 +21,7 @@
 # downloaded by a browser is quarantined and macOS won't open it until it's
 # allowed (see the README). curl doesn't quarantine what it downloads.
 #
-# Needs: Xcode 16 or older (newer can't build for 10.14), Flutter 3.32,
-# and JAVA_HOME set to Temurin 17.0.17 for x64 (jlink).
+# Needs: Xcode, Flutter, and JAVA_HOME set to a JDK 17 for x64 (jlink).
 #
 # Usage: macos/build_dmg.sh [output dir]   (default: build/dmg)
 set -euo pipefail
@@ -33,7 +31,7 @@ OUT="$(mkdir -p "${1:-$REPO/build/dmg}" && cd "${1:-$REPO/build/dmg}" && pwd)"
 NAME=Idris-macOS-x86_64
 cd "$REPO"
 
-JLINK="${JAVA_HOME:?Set JAVA_HOME to Temurin 17.0.17 for x64}/bin/jlink"
+JLINK="${JAVA_HOME:?Set JAVA_HOME to a JDK 17 for x64}/bin/jlink"
 if [ "$(lipo -archs "$JAVA_HOME/bin/java")" != x86_64 ]; then
   # jlink makes a runtime for its own JDK's architecture.
   echo "JAVA_HOME must be an x64 JDK, for Intel Macs" >&2
@@ -72,11 +70,11 @@ done
 codesign --force --sign - --timestamp=none "$APP"
 codesign --verify --deep --strict "$APP"
 
-echo "== Runs on Mojave?"
+echo "== Runs on macOS 12?"
 # Every program and library in the app, Flutter's, libmpv's, the plugins'
-# and Java's, must be built for macOS 10.14 or older, or Mojave won't load
-# it; checked here, as no Mojave Mac builds this.
-python3 macos/check_min_macos.py "$APP" 10.14
+# and Java's, must have Intel code built for macOS 12 or older, or an older
+# Mac won't load it; checked here, as no such Mac builds this.
+python3 macos/check_min_macos.py "$APP" 12.0
 
 echo "== $NAME.zip (the update)"
 rm -f "$OUT/$NAME.zip"
