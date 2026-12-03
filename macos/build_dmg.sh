@@ -48,6 +48,25 @@ echo "== Idris.app"
 APP="$OUT/Idris.app"
 rm -rf "$APP"
 ditto build/macos/Build/Products/Release/Idris.app "$APP"
+
+# Libraries that Dart build hooks compile (SQLite, and objective_c for
+# path_provider) are made for macOS 13, a version Flutter fixes for them
+# (targetMacOSVersion in flutter_tools), though the app and Flutter itself
+# need only 12. Their code uses nothing newer than 12 (plain C, and
+# Foundation calls with no availability checks), so they're marked as built
+# for 12, which is what macOS reads to decide whether to load them; the
+# check below still covers everything else.
+for lib in sqlite3 objective_c; do
+  bin="$APP/Contents/Frameworks/$lib.framework/Versions/A/$lib"
+  if [ ! -f "$bin" ]; then
+    echo "No $lib.framework to mark for macOS 12" >&2
+    continue
+  fi
+  xcrun vtool -set-build-version macos 12.0 "$(xcrun --show-sdk-version)" \
+    -replace -output "$bin" "$bin"
+  codesign --force --sign - --timestamp=none "$APP/Contents/Frameworks/$lib.framework"
+done
+
 HELPER="$APP/Contents/Resources/extractor"
 mkdir -p "$HELPER"
 cp -R linux/extractor/build/install/idris-extractor/lib "$HELPER/lib"
