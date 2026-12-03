@@ -35,11 +35,11 @@ class PlayerPage extends ConsumerWidget {
     final s = ref.watch(sessionProvider);
     final handler = ref.read(audioHandlerProvider);
     final t = s.current;
-    final playing = ref.watch(playingProvider).value ?? false;
-    final processing = ref.watch(processingProvider).value;
-    final pos = ref.watch(positionProvider).value ?? Duration.zero;
+    final playing = ref.watch(playingProvider).orNull ?? false;
+    final processing = ref.watch(processingProvider).orNull;
+    final pos = ref.watch(positionProvider).orNull ?? Duration.zero;
     final dur =
-        ref.watch(durationProvider).value ??
+        ref.watch(durationProvider).orNull ??
         (t == null || t.durationMs == 0
             ? null
             : Duration(milliseconds: t.durationMs));
@@ -57,7 +57,7 @@ class PlayerPage extends ConsumerWidget {
       ],
     ].join(' · ').toUpperCase();
 
-    final art = t == null ? null : ref.watch(artworkProvider(t.videoId)).value;
+    final art = t == null ? null : ref.watch(artworkProvider(t.videoId)).orNull;
 
     return CupertinoPageScaffold(
       backgroundColor: VInk.surfaceOf(context),

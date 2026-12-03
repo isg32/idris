@@ -152,7 +152,7 @@ class _SidebarState extends ConsumerState<_Sidebar> {
 
   @override
   Widget build(BuildContext context) {
-    final playlists = ref.watch(playlistsProvider).value ?? const [];
+    final playlists = ref.watch(playlistsProvider).orNull ?? const [];
     return Builder(
       builder: (context) {
         final here = _here(router);
@@ -329,10 +329,10 @@ class _NowPlayingBar extends ConsumerWidget {
     final t = s.current;
     if (t == null) return const SizedBox.shrink();
     final handler = ref.read(audioHandlerProvider);
-    final playing = ref.watch(playingProvider).value ?? false;
-    final pos = ref.watch(positionProvider).value ?? Duration.zero;
+    final playing = ref.watch(playingProvider).orNull ?? false;
+    final pos = ref.watch(positionProvider).orNull ?? Duration.zero;
     final dur =
-        ref.watch(durationProvider).value ??
+        ref.watch(durationProvider).orNull ??
         (t.durationMs > 0 ? Duration(milliseconds: t.durationMs) : null);
     final ink = VInk.of(context);
 

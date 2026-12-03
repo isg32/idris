@@ -76,7 +76,7 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
       _keys = [for (final _ in lyrics.lines) GlobalKey()];
       _shown = -1;
     }
-    final pos = ref.watch(positionProvider).value ?? Duration.zero;
+    final pos = ref.watch(positionProvider).orNull ?? Duration.zero;
     final now = lyrics.lineAt(pos);
     if (lyrics.synced) _follow(now);
     final handler = ref.read(audioHandlerProvider);

@@ -18,6 +18,16 @@ import 'models.dart';
 
 /// Set in main() (overridden), so the media service and the pages share
 /// one library, cache and player.
+/// A provider's value, or null while it loads or after it failed.
+///
+/// The Mac app is built with Riverpod 2 (macos/mojave), where `value`
+/// rethrows a failure, which in a build method would break the screen;
+/// Riverpod 3's `value` is already null then. This reads the same under
+/// both (not named `valueOrNull`, which Riverpod 2 has as an extension).
+extension OrNull<T> on AsyncValue<T> {
+  T? get orNull => hasValue ? value : null;
+}
+
 final libraryProvider = Provider<Library>(
   (ref) => throw UnimplementedError('libraryProvider is set in main()'),
 );
@@ -66,8 +76,8 @@ final pinnedIdsProvider = StreamProvider<Set<String>>(
 
 /// Bytes cached: pinned and auto (unpinned), complete files only.
 final storageProvider = Provider<({int pinned, int auto})>((ref) {
-  final entries = ref.watch(cacheEntriesProvider).value ?? const {};
-  final pinned = ref.watch(pinnedIdsProvider).value ?? const <String>{};
+  final entries = ref.watch(cacheEntriesProvider).orNull ?? const {};
+  final pinned = ref.watch(pinnedIdsProvider).orNull ?? const <String>{};
   var p = 0, a = 0;
   for (final e in entries.values) {
     if (pinned.contains(e.videoId)) {
@@ -105,8 +115,9 @@ final trackCacheStateProvider = Provider.family<TrackCacheState, String>((
   videoId,
 ) {
   if (isLocal(videoId)) return TrackCacheState.local;
-  final entry = ref.watch(cacheEntriesProvider).value?[videoId];
-  final pinned = ref.watch(pinnedIdsProvider).value?.contains(videoId) ?? false;
+  final entry = ref.watch(cacheEntriesProvider).orNull?[videoId];
+  final pinned =
+      ref.watch(pinnedIdsProvider).orNull?.contains(videoId) ?? false;
   final caching = ref.watch(cacheProgressProvider).containsKey(videoId);
   if (entry?.complete == true) {
     return pinned ? TrackCacheState.pinned : TrackCacheState.cached;
@@ -169,11 +180,11 @@ final trackProvider = StreamProvider.family<Track?, String>(
 /// is on) YouTube's picture, saved beside the audio; else none (the
 /// waveform tile shows instead).
 final artworkProvider = FutureProvider.family<File?, String>((ref, videoId) {
-  final chosen = ref.watch(trackProvider(videoId)).value?.coverPath;
+  final chosen = ref.watch(trackProvider(videoId)).orNull?.coverPath;
   if (chosen != null && File(chosen).existsSync()) {
     return Future.value(File(chosen));
   }
-  final on = ref.watch(settingsProvider).value?.artwork ?? true;
+  final on = ref.watch(settingsProvider).orNull?.artwork ?? true;
   if (!on) return Future.value();
   return ref.watch(cacheManagerProvider).artwork(videoId);
 });

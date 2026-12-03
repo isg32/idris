@@ -35,8 +35,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final playlists = ref.watch(playlistsProvider).value ?? const [];
-    final entries = ref.watch(cacheEntriesProvider).value ?? const {};
+    final playlists = ref.watch(playlistsProvider).orNull ?? const [];
+    final entries = ref.watch(cacheEntriesProvider).orNull ?? const {};
     final offlineCount = entries.values.where((e) => e.complete).length;
     return VTabPage(
       title: 'Library',
@@ -55,7 +55,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const OfflineBanner(),
-            if (!(ref.watch(connectivityProvider).value ?? true))
+            if (!(ref.watch(connectivityProvider).orNull ?? true))
               const SizedBox(height: 12),
             VSegmented<bool>(
               segments: {
@@ -99,9 +99,9 @@ class _OfflineTracks extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final entries = ref.watch(cacheEntriesProvider).value ?? const {};
-    final pinned = ref.watch(pinnedIdsProvider).value ?? const <String>{};
-    final settings = ref.watch(settingsProvider).value ?? const Settings();
+    final entries = ref.watch(cacheEntriesProvider).orNull ?? const {};
+    final pinned = ref.watch(pinnedIdsProvider).orNull ?? const <String>{};
+    final settings = ref.watch(settingsProvider).orNull ?? const Settings();
     final storage = ref.watch(storageProvider);
     return FutureBuilder<List<Track>>(
       future: _tracks(ref, entries.values.where((e) => e.complete)),

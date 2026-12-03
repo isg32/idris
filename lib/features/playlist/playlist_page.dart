@@ -28,9 +28,9 @@ class PlaylistPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final playlist = ref.watch(playlistProvider(id)).value;
-    final tracks = ref.watch(playlistTracksProvider(id)).value ?? const [];
-    final entries = ref.watch(cacheEntriesProvider).value ?? const {};
+    final playlist = ref.watch(playlistProvider(id)).orNull;
+    final tracks = ref.watch(playlistTracksProvider(id)).orNull ?? const [];
+    final entries = ref.watch(cacheEntriesProvider).orNull ?? const {};
     final waiting = ref.watch(precacheWaitingProvider);
     if (playlist == null) {
       return const VDetailPage(backLabel: 'Library', title: '', children: []);

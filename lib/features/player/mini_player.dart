@@ -34,9 +34,9 @@ class MiniPlayer extends ConsumerWidget {
     final t = s.current;
     if (t == null) return const SizedBox.shrink();
     final handler = ref.read(audioHandlerProvider);
-    final playing = ref.watch(playingProvider).value ?? false;
-    final pos = ref.watch(positionProvider).value ?? Duration.zero;
-    final dur = ref.watch(durationProvider).value;
+    final playing = ref.watch(playingProvider).orNull ?? false;
+    final pos = ref.watch(positionProvider).orNull ?? Duration.zero;
+    final dur = ref.watch(durationProvider).orNull;
     final progress = dur == null || dur.inMilliseconds == 0
         ? 0.0
         : (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0);

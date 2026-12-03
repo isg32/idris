@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 #
-# Builds Idris for macOS (Apple Silicon): Idris-macOS-arm64.dmg to install
-# it (drag Idris to Applications) and Idris-macOS-arm64.zip, the same app
-# that installed copies download to update themselves
-# (lib/platform/mac_updater.dart). Used by .github/workflows/release.yml
-# and by hand, on a Mac.
+# Builds Idris for Intel Macs on macOS 10.14 Mojave and later:
+# Idris-macOS-x86_64.dmg to install it (drag Idris to Applications) and
+# Idris-macOS-x86_64.zip, the same app that installed copies download to
+# update themselves (lib/platform/mac_updater.dart). Used by
+# .github/workflows/release.yml and by hand, on a Mac.
+#
+# Mojave needs Flutter 3.32 (the last whose engine runs on 10.14), so run
+# macos/mojave/prepare.sh first, and a Java runtime built for 10.12+:
+# Temurin 17.0.17 for x64 (17.0.18 and later need macOS 11), given as
+# JAVA_HOME. On Apple Silicon, that JDK runs under Rosetta.
 #
 # Inside Idris.app, as in the AppImage:
 #   Contents/MacOS/Idris            the Flutter app
@@ -17,19 +22,21 @@
 # downloaded by a browser is quarantined and macOS won't open it until it's
 # allowed (see the README). curl doesn't quarantine what it downloads.
 #
-# Needs: Xcode, Flutter, a JDK 17 for this Mac's architecture (jlink).
+# Needs: Xcode 16 or older (newer can't build for 10.14), Flutter 3.32,
+# and JAVA_HOME set to Temurin 17.0.17 for x64 (jlink).
 #
 # Usage: macos/build_dmg.sh [output dir]   (default: build/dmg)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mkdir -p "${1:-$REPO/build/dmg}" && cd "${1:-$REPO/build/dmg}" && pwd)"
-NAME=Idris-macOS-arm64
+NAME=Idris-macOS-x86_64
 cd "$REPO"
 
-if [ "$(uname -m)" != arm64 ]; then
-  # The Java runtime is built for the Mac it's made on.
-  echo "Build on an Apple Silicon Mac: the bundled Java runtime is arm64" >&2
+JLINK="${JAVA_HOME:?Set JAVA_HOME to Temurin 17.0.17 for x64}/bin/jlink"
+if [ "$(lipo -archs "$JAVA_HOME/bin/java")" != x86_64 ]; then
+  # jlink makes a runtime for its own JDK's architecture.
+  echo "JAVA_HOME must be an x64 JDK, for Intel Macs" >&2
   exit 1
 fi
 
@@ -48,15 +55,15 @@ mkdir -p "$HELPER"
 cp -R linux/extractor/build/install/idris-extractor/lib "$HELPER/lib"
 
 # The same modules as the AppImage's (see linux/build_appimage.sh).
-jlink \
+"$JLINK" \
   --add-modules java.base,java.desktop,java.logging,java.net.http,java.scripting,jdk.crypto.ec,jdk.dynalink,jdk.unsupported \
   --strip-debug --no-header-files --no-man-pages --compress=2 \
   --output "$HELPER/runtime"
 
 echo "== Signing (ad hoc)"
-# Apple Silicon runs no unsigned code, and adding the helper broke the
-# app's seal: sign the Java runtime's programs and libraries, then the app
-# around them (Flutter's frameworks are already signed by the build).
+# Adding the helper broke the app's seal, and macOS refuses an app whose
+# signature doesn't match: sign the Java runtime's programs and libraries,
+# then the app around them (Flutter's frameworks are signed by the build).
 find "$HELPER/runtime" -type f | while read -r f; do
   if file -b "$f" | grep -q Mach-O; then
     codesign --force --sign - --timestamp=none "$f"
@@ -64,6 +71,12 @@ find "$HELPER/runtime" -type f | while read -r f; do
 done
 codesign --force --sign - --timestamp=none "$APP"
 codesign --verify --deep --strict "$APP"
+
+echo "== Runs on Mojave?"
+# Every program and library in the app, Flutter's, libmpv's, the plugins'
+# and Java's, must be built for macOS 10.14 or older, or Mojave won't load
+# it; checked here, as no Mojave Mac builds this.
+python3 macos/check_min_macos.py "$APP" 10.14
 
 echo "== $NAME.zip (the update)"
 rm -f "$OUT/$NAME.zip"

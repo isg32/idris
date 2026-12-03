@@ -14,7 +14,7 @@ typedef RunCommand = Future<ProcessResult> Function(
 );
 
 /// Over-the-air updates for the Mac app. The release carries the app as a
-/// zip (`Idris-macOS-arm64.zip`, made with `ditto`, beside the .dmg for
+/// zip (`Idris-macOS-x86_64.zip`, made with `ditto`, beside the .dmg for
 /// first installs). Installing is unzipping it beside the running app and
 /// swapping the two bundles by renaming, so a failed update leaves the
 /// Idris that was there. The replaced one is moved aside, not deleted, as
@@ -68,7 +68,7 @@ class MacUpdatePlatform implements UpdatePlatform {
   Future<Installed> info() async => const Installed(
     versionCode: kAppBuild,
     versionName: kAppVersion,
-    abi: 'macos-arm64',
+    abi: 'macos-x86_64',
     canInstall: true,
   );
 

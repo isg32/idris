@@ -118,14 +118,14 @@ void main() {
         },
       },
     };
-    expect(UpdateRelease.fromManifest(manifest, 'macos-arm64'), isNull);
-    (manifest['apks']! as Map)['macos-arm64'] = {
-      'url': 'https://example.com/Idris-macOS-arm64.zip',
+    expect(UpdateRelease.fromManifest(manifest, 'macos-x86_64'), isNull);
+    (manifest['apks']! as Map)['macos-x86_64'] = {
+      'url': 'https://example.com/Idris-macOS-x86_64.zip',
       'sha256': 'BB',
       'size': 2,
       'versionCode': 22,
     };
-    final r = UpdateRelease.fromManifest(manifest, 'macos-arm64')!;
+    final r = UpdateRelease.fromManifest(manifest, 'macos-x86_64')!;
     expect(r.url, endsWith('.zip'));
     expect(r.versionCode, 22);
   });

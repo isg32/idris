@@ -341,7 +341,12 @@ class _QueueList extends ConsumerWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: next.length,
-              onReorderItem: handler.moveUpNext,
+              // onReorder, not onReorderItem: the Mac app's Flutter
+              // (macos/mojave) has only this one. Its newIndex still counts
+              // the moved item where it was, so a move down is one less.
+              // ignore: deprecated_member_use
+              onReorder: (from, to) =>
+                  handler.moveUpNext(from, to > from ? to - 1 : to),
               proxyDecorator: (child, _, _) => VInkScope(
                 ink: VInk.of(context),
                 child: VOutlined(

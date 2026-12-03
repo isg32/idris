@@ -21,6 +21,7 @@ import '../core/widgets/v_progress.dart';
 import '../core/widgets/v_surface.dart';
 import '../data/models.dart';
 import '../data/providers.dart';
+import '../platform/files.dart';
 import '../platform/local_music.dart';
 import '../platform/youtube.dart';
 import 'player/player_sheet.dart';
@@ -104,7 +105,7 @@ class TrackArt extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final file = ref.watch(artworkProvider(videoId)).value;
+    final file = ref.watch(artworkProvider(videoId)).orNull;
     final none = tile
         ? ThumbTile(size: size, radius: radius)
         : SizedBox.square(dimension: size);
@@ -155,7 +156,7 @@ class PlaylistCover extends ConsumerWidget {
     }
     final ids = [
       for (final t
-          in ref.watch(playlistTracksProvider(playlist.id)).value ??
+          in ref.watch(playlistTracksProvider(playlist.id)).orNull ??
               const <Track>[])
         t.videoId,
     ].take(4).toList();
@@ -179,8 +180,7 @@ class PlaylistCover extends ConsumerWidget {
 
 /// Lets the user pick an image from the phone; null if they don't.
 Future<String?> _pickImage() async {
-  final picked = await FilePicker.pickFiles(type: FileType.image);
-  return picked.isEmpty ? null : picked.first.path;
+  return pickFilePath(type: FileType.image);
 }
 
 void _deleteQuietly(String? path) {
@@ -237,7 +237,7 @@ Future<void> confirmRemoveDownloads(
 ) async {
   final library = ref.read(libraryProvider);
   final tracks = await library.playlistTracks(playlist.id);
-  final entries = ref.read(cacheEntriesProvider).value ?? const {};
+  final entries = ref.read(cacheEntriesProvider).orNull ?? const {};
   final bytes = tracks.fold<int>(
     0,
     (sum, t) => sum + (entries[t.videoId]?.bytes ?? 0),
@@ -462,12 +462,12 @@ Future<void> showTrackActions(
   Track track, {
   String source = '',
 }) {
-  final entry = ref.read(cacheEntriesProvider).value?[track.videoId];
+  final entry = ref.read(cacheEntriesProvider).orNull?[track.videoId];
   final pinned = track.pinned;
   final local = isLocal(track.videoId);
   final keptByPlaylist =
       !pinned &&
-      (ref.read(pinnedIdsProvider).value?.contains(track.videoId) ?? false);
+      (ref.read(pinnedIdsProvider).orNull?.contains(track.videoId) ?? false);
   final facts = [
     if (local) localLabel else 'Track',
     if (entry?.complete == true) 'Cached',
@@ -596,7 +596,7 @@ class OfflineBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(connectivityProvider).value ?? true) {
+    if (ref.watch(connectivityProvider).orNull ?? true) {
       return const SizedBox.shrink();
     }
     return VOutlined(

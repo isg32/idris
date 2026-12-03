@@ -1,0 +1,16 @@
+# The packages the Mac app is built with: the newest that Flutter 3.32
+# (Dart 3.8) can use, the last Flutter that runs on macOS 10.14 Mojave.
+# macos/mojave/prepare.sh copies this to the repo root for that build only;
+# Android and Linux use pubspec.yaml's own versions.
+dependency_overrides:
+  build_runner: 2.15.1
+  dbus: 0.7.15
+  drift: 2.31.0
+  drift_dev: 2.31.0
+  drift_flutter: 0.2.8
+  file_picker: 11.0.3
+  flutter_riverpod: 2.6.1
+  go_router: 17.0.0
+  intl: 0.20.2
+  path_provider: 2.1.5
+  url_launcher: 6.3.2

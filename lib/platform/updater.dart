@@ -47,7 +47,7 @@ class UpdateRelease {
     final apks = j['apks'];
     if (apks is! Map) return null;
     // An Android phone of another ABI can fall back to arm64's APK; a
-    // computer (linux-x86_64, macos-arm64) takes only its own build, never
+    // computer (linux-x86_64, macos-x86_64) takes only its own build, never
     // an APK.
     final computer =
         abi != null && (abi.startsWith('linux') || abi.startsWith('macos'));
@@ -234,6 +234,8 @@ class Updater extends Notifier<UpdateState> {
 
   @override
   UpdateState build() {
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
     _deps = ref.read(updateDepsProvider);
     final deps = _deps;
     if (deps == null) return const UpdateUnsupported();
@@ -248,8 +250,12 @@ class Updater extends Notifier<UpdateState> {
   /// just stops.
   @override
   set state(UpdateState value) {
-    if (ref.mounted) super.state = value;
+    if (!_disposed) super.state = value;
   }
+
+  /// Riverpod 3's `ref.mounted`, kept here as the Mac app's Riverpod 2
+  /// (macos/mojave) has none.
+  bool _disposed = false;
 
   Future<Directory> _folder() async {
     final d = _dir ??= Directory('${(await _deps!.dir()).path}/updates');
