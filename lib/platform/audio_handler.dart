@@ -8,6 +8,7 @@ import 'package:just_audio/just_audio.dart';
 import '../data/library.dart';
 import '../data/models.dart';
 import 'cache_manager.dart';
+import 'listen_tracker.dart';
 import 'local_music.dart';
 import 'lyrics.dart';
 import 'playback_rules.dart';
@@ -120,10 +121,14 @@ class IdrisAudioHandler extends BaseAudioHandler with SeekHandler {
       onError: (Object e, StackTrace _) => unawaited(_recover(e)),
     );
     player.playerStateStream.listen((s) {
+      _listens.audible(s.playing && s.processingState == ProcessingState.ready);
       if (s.processingState == ProcessingState.completed && !_completing) {
         unawaited(_trackEnded());
       }
     });
+    // Saves the time heard every few seconds, so little is lost if the
+    // app is killed.
+    Timer.periodic(const Duration(seconds: 10), (_) => _listens.flush());
     // Holding a volume key skips while music plays (Settings).
     player.playingStream.listen((_) => _volumeMode());
     library.watchSettings().listen((s) {
@@ -134,12 +139,19 @@ class IdrisAudioHandler extends BaseAudioHandler with SeekHandler {
       final t = _s.current;
       if (d == null || t == null) return;
       mediaItem.add(mediaItem.value?.copyWith(duration: d));
+      _listens.lengthIs(d);
       if (t.durationMs == 0) unawaited(library.setDuration(t.videoId, d));
     });
   }
 
   final Library library;
   final CacheManager cache;
+
+  /// How long each track is heard (Recently played, Rewind).
+  late final ListenTracker _listens = ListenTracker(
+    add: library.addListen,
+    update: library.setListened,
+  );
 
   /// Looks up each track's lyrics as it starts, so they're ready (and
   /// kept for offline) before anyone opens them.
@@ -235,6 +247,9 @@ class IdrisAudioHandler extends BaseAudioHandler with SeekHandler {
     final t = _s.current;
     if (t == null) return;
     final token = ++_openToken;
+    // From the top, a new listen; from a second in (a broken stream picked
+    // up again), the same one.
+    if (at == Duration.zero) _listens.begin(t);
     _s = _s.copyWith(loading: true, problem: () => null);
     mediaItem.add(
       MediaItem(
@@ -263,9 +278,6 @@ class IdrisAudioHandler extends BaseAudioHandler with SeekHandler {
         kbps: opened.kbps,
         repeatDone: _s.repeatDone == 0 ? 1 : _s.repeatDone,
       );
-      if (at == Duration.zero) {
-        unawaited(library.recordPlay(t.videoId));
-      }
       unawaited(cache.touch(t.videoId));
       if (lyrics != null) unawaited(lyrics!.lyricsFor(t));
       unawaited(player.play());
@@ -331,9 +343,9 @@ class IdrisAudioHandler extends BaseAudioHandler with SeekHandler {
           if (_s.repeatTarget != null && _s.loop != Loop.one) {
             _s = _s.copyWith(repeatDone: done + 1);
           }
+          _listens.begin(_s.current!);
           await player.seek(Duration.zero);
           unawaited(player.play());
-          unawaited(library.recordPlay(_s.current!.videoId));
         case AfterTrack.next:
           _s = _s.copyWith(
             index: _s.index + 1,
@@ -345,6 +357,7 @@ class IdrisAudioHandler extends BaseAudioHandler with SeekHandler {
           _s = _s.copyWith(index: 0, repeatTarget: () => null, repeatDone: 0);
           await _open();
         case AfterTrack.stop:
+          _listens.end();
           await player.pause();
           await player.seek(Duration.zero);
           if (_s.sleepAtEndOfTrack) cancelSleep();
@@ -365,6 +378,10 @@ class IdrisAudioHandler extends BaseAudioHandler with SeekHandler {
     if (player.processingState == ProcessingState.idle && _s.current != null) {
       await _open();
       return;
+    }
+    // Played again after the session stopped at a track's end.
+    if (!_listens.listening && _s.current != null) {
+      _listens.begin(_s.current!);
     }
     await player.play();
   }
@@ -428,6 +445,7 @@ class IdrisAudioHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> stop() async {
     _openToken++;
+    _listens.end();
     cancelSleep();
     await player.stop();
     cache.playingId = null;

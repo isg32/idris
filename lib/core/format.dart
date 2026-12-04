@@ -56,6 +56,12 @@ abstract final class VFormat {
   /// `20 Nov`.
   static String dayMonth(DateTime d) => DateFormat('d MMM').format(d);
 
+  /// `12 February 2025`.
+  static String longDate(DateTime d) => DateFormat('d MMMM y').format(d);
+
+  /// `1,284`.
+  static String thousands(int n) => NumberFormat.decimalPattern('en').format(n);
+
   /// `Tue 27 Oct, 09:14`.
   static String dateTime(DateTime d) =>
       DateFormat('EEE d MMM, HH:mm').format(d);

@@ -1822,11 +1822,11 @@ class CacheEntriesCompanion extends UpdateCompanion<CacheEntry> {
   }
 }
 
-class $PlaysTable extends Plays with TableInfo<$PlaysTable, Play> {
+class $ListensTable extends Listens with TableInfo<$ListensTable, Listen> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  $PlaysTable(this.attachedDatabase, [this._alias]);
+  $ListensTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -1851,27 +1851,91 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, Play> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _playedAtMeta = const VerificationMeta(
-    'playedAt',
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
   );
   @override
-  late final GeneratedColumn<DateTime> playedAt = GeneratedColumn<DateTime>(
-    'played_at',
+  late final GeneratedColumn<int> startedAt = GeneratedColumn<int>(
+    'started_at',
     aliasedName,
     false,
-    type: DriftSqlType.dateTime,
+    type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _tzOffsetMinMeta = const VerificationMeta(
+    'tzOffsetMin',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, videoId, playedAt];
+  late final GeneratedColumn<int> tzOffsetMin = GeneratedColumn<int>(
+    'tz_offset_min',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _msListenedMeta = const VerificationMeta(
+    'msListened',
+  );
+  @override
+  late final GeneratedColumn<int> msListened = GeneratedColumn<int>(
+    'ms_listened',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _artistMeta = const VerificationMeta('artist');
+  @override
+  late final GeneratedColumn<String> artist = GeneratedColumn<String>(
+    'artist',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _durationMsMeta = const VerificationMeta(
+    'durationMs',
+  );
+  @override
+  late final GeneratedColumn<int> durationMs = GeneratedColumn<int>(
+    'duration_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    videoId,
+    startedAt,
+    tzOffsetMin,
+    msListened,
+    title,
+    artist,
+    durationMs,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'plays';
+  static const String $name = 'listens';
   @override
   VerificationContext validateIntegrity(
-    Insertable<Play> instance, {
+    Insertable<Listen> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -1887,13 +1951,46 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, Play> {
     } else if (isInserting) {
       context.missing(_videoIdMeta);
     }
-    if (data.containsKey('played_at')) {
+    if (data.containsKey('started_at')) {
       context.handle(
-        _playedAtMeta,
-        playedAt.isAcceptableOrUnknown(data['played_at']!, _playedAtMeta),
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
       );
     } else if (isInserting) {
-      context.missing(_playedAtMeta);
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('tz_offset_min')) {
+      context.handle(
+        _tzOffsetMinMeta,
+        tzOffsetMin.isAcceptableOrUnknown(
+          data['tz_offset_min']!,
+          _tzOffsetMinMeta,
+        ),
+      );
+    }
+    if (data.containsKey('ms_listened')) {
+      context.handle(
+        _msListenedMeta,
+        msListened.isAcceptableOrUnknown(data['ms_listened']!, _msListenedMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    }
+    if (data.containsKey('artist')) {
+      context.handle(
+        _artistMeta,
+        artist.isAcceptableOrUnknown(data['artist']!, _artistMeta),
+      );
+    }
+    if (data.containsKey('duration_ms')) {
+      context.handle(
+        _durationMsMeta,
+        durationMs.isAcceptableOrUnknown(data['duration_ms']!, _durationMsMeta),
+      );
     }
     return context;
   }
@@ -1901,9 +1998,9 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, Play> {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Play map(Map<String, dynamic> data, {String? tablePrefix}) {
+  Listen map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Play(
+    return Listen(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -1912,50 +2009,112 @@ class $PlaysTable extends Plays with TableInfo<$PlaysTable, Play> {
         DriftSqlType.string,
         data['${effectivePrefix}video_id'],
       )!,
-      playedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}played_at'],
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}started_at'],
+      )!,
+      tzOffsetMin: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tz_offset_min'],
+      )!,
+      msListened: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ms_listened'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      artist: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}artist'],
+      )!,
+      durationMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_ms'],
       )!,
     );
   }
 
   @override
-  $PlaysTable createAlias(String alias) {
-    return $PlaysTable(attachedDatabase, alias);
+  $ListensTable createAlias(String alias) {
+    return $ListensTable(attachedDatabase, alias);
   }
 }
 
-class Play extends DataClass implements Insertable<Play> {
+class Listen extends DataClass implements Insertable<Listen> {
   final int id;
   final String videoId;
-  final DateTime playedAt;
-  const Play({required this.id, required this.videoId, required this.playedAt});
+
+  /// When it started, in milliseconds since the epoch (UTC). With
+  /// [videoId], what makes a listen the same one in a backup and here.
+  final int startedAt;
+
+  /// The device's offset from UTC then, in minutes, so "the hour you
+  /// listen" stays right after travel or on a restored phone.
+  final int tzOffsetMin;
+
+  /// How long it was heard; null for plays from before Rewind, which were
+  /// counted without it.
+  final int? msListened;
+  final String title;
+  final String artist;
+  final int durationMs;
+  const Listen({
+    required this.id,
+    required this.videoId,
+    required this.startedAt,
+    required this.tzOffsetMin,
+    this.msListened,
+    required this.title,
+    required this.artist,
+    required this.durationMs,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['video_id'] = Variable<String>(videoId);
-    map['played_at'] = Variable<DateTime>(playedAt);
+    map['started_at'] = Variable<int>(startedAt);
+    map['tz_offset_min'] = Variable<int>(tzOffsetMin);
+    if (!nullToAbsent || msListened != null) {
+      map['ms_listened'] = Variable<int>(msListened);
+    }
+    map['title'] = Variable<String>(title);
+    map['artist'] = Variable<String>(artist);
+    map['duration_ms'] = Variable<int>(durationMs);
     return map;
   }
 
-  PlaysCompanion toCompanion(bool nullToAbsent) {
-    return PlaysCompanion(
+  ListensCompanion toCompanion(bool nullToAbsent) {
+    return ListensCompanion(
       id: Value(id),
       videoId: Value(videoId),
-      playedAt: Value(playedAt),
+      startedAt: Value(startedAt),
+      tzOffsetMin: Value(tzOffsetMin),
+      msListened: msListened == null && nullToAbsent
+          ? const Value.absent()
+          : Value(msListened),
+      title: Value(title),
+      artist: Value(artist),
+      durationMs: Value(durationMs),
     );
   }
 
-  factory Play.fromJson(
+  factory Listen.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Play(
+    return Listen(
       id: serializer.fromJson<int>(json['id']),
       videoId: serializer.fromJson<String>(json['videoId']),
-      playedAt: serializer.fromJson<DateTime>(json['playedAt']),
+      startedAt: serializer.fromJson<int>(json['startedAt']),
+      tzOffsetMin: serializer.fromJson<int>(json['tzOffsetMin']),
+      msListened: serializer.fromJson<int?>(json['msListened']),
+      title: serializer.fromJson<String>(json['title']),
+      artist: serializer.fromJson<String>(json['artist']),
+      durationMs: serializer.fromJson<int>(json['durationMs']),
     );
   }
   @override
@@ -1964,80 +2123,164 @@ class Play extends DataClass implements Insertable<Play> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'videoId': serializer.toJson<String>(videoId),
-      'playedAt': serializer.toJson<DateTime>(playedAt),
+      'startedAt': serializer.toJson<int>(startedAt),
+      'tzOffsetMin': serializer.toJson<int>(tzOffsetMin),
+      'msListened': serializer.toJson<int?>(msListened),
+      'title': serializer.toJson<String>(title),
+      'artist': serializer.toJson<String>(artist),
+      'durationMs': serializer.toJson<int>(durationMs),
     };
   }
 
-  Play copyWith({int? id, String? videoId, DateTime? playedAt}) => Play(
+  Listen copyWith({
+    int? id,
+    String? videoId,
+    int? startedAt,
+    int? tzOffsetMin,
+    Value<int?> msListened = const Value.absent(),
+    String? title,
+    String? artist,
+    int? durationMs,
+  }) => Listen(
     id: id ?? this.id,
     videoId: videoId ?? this.videoId,
-    playedAt: playedAt ?? this.playedAt,
+    startedAt: startedAt ?? this.startedAt,
+    tzOffsetMin: tzOffsetMin ?? this.tzOffsetMin,
+    msListened: msListened.present ? msListened.value : this.msListened,
+    title: title ?? this.title,
+    artist: artist ?? this.artist,
+    durationMs: durationMs ?? this.durationMs,
   );
-  Play copyWithCompanion(PlaysCompanion data) {
-    return Play(
+  Listen copyWithCompanion(ListensCompanion data) {
+    return Listen(
       id: data.id.present ? data.id.value : this.id,
       videoId: data.videoId.present ? data.videoId.value : this.videoId,
-      playedAt: data.playedAt.present ? data.playedAt.value : this.playedAt,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      tzOffsetMin: data.tzOffsetMin.present
+          ? data.tzOffsetMin.value
+          : this.tzOffsetMin,
+      msListened: data.msListened.present
+          ? data.msListened.value
+          : this.msListened,
+      title: data.title.present ? data.title.value : this.title,
+      artist: data.artist.present ? data.artist.value : this.artist,
+      durationMs: data.durationMs.present
+          ? data.durationMs.value
+          : this.durationMs,
     );
   }
 
   @override
   String toString() {
-    return (StringBuffer('Play(')
+    return (StringBuffer('Listen(')
           ..write('id: $id, ')
           ..write('videoId: $videoId, ')
-          ..write('playedAt: $playedAt')
+          ..write('startedAt: $startedAt, ')
+          ..write('tzOffsetMin: $tzOffsetMin, ')
+          ..write('msListened: $msListened, ')
+          ..write('title: $title, ')
+          ..write('artist: $artist, ')
+          ..write('durationMs: $durationMs')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, videoId, playedAt);
+  int get hashCode => Object.hash(
+    id,
+    videoId,
+    startedAt,
+    tzOffsetMin,
+    msListened,
+    title,
+    artist,
+    durationMs,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Play &&
+      (other is Listen &&
           other.id == this.id &&
           other.videoId == this.videoId &&
-          other.playedAt == this.playedAt);
+          other.startedAt == this.startedAt &&
+          other.tzOffsetMin == this.tzOffsetMin &&
+          other.msListened == this.msListened &&
+          other.title == this.title &&
+          other.artist == this.artist &&
+          other.durationMs == this.durationMs);
 }
 
-class PlaysCompanion extends UpdateCompanion<Play> {
+class ListensCompanion extends UpdateCompanion<Listen> {
   final Value<int> id;
   final Value<String> videoId;
-  final Value<DateTime> playedAt;
-  const PlaysCompanion({
+  final Value<int> startedAt;
+  final Value<int> tzOffsetMin;
+  final Value<int?> msListened;
+  final Value<String> title;
+  final Value<String> artist;
+  final Value<int> durationMs;
+  const ListensCompanion({
     this.id = const Value.absent(),
     this.videoId = const Value.absent(),
-    this.playedAt = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.tzOffsetMin = const Value.absent(),
+    this.msListened = const Value.absent(),
+    this.title = const Value.absent(),
+    this.artist = const Value.absent(),
+    this.durationMs = const Value.absent(),
   });
-  PlaysCompanion.insert({
+  ListensCompanion.insert({
     this.id = const Value.absent(),
     required String videoId,
-    required DateTime playedAt,
+    required int startedAt,
+    this.tzOffsetMin = const Value.absent(),
+    this.msListened = const Value.absent(),
+    this.title = const Value.absent(),
+    this.artist = const Value.absent(),
+    this.durationMs = const Value.absent(),
   }) : videoId = Value(videoId),
-       playedAt = Value(playedAt);
-  static Insertable<Play> custom({
+       startedAt = Value(startedAt);
+  static Insertable<Listen> custom({
     Expression<int>? id,
     Expression<String>? videoId,
-    Expression<DateTime>? playedAt,
+    Expression<int>? startedAt,
+    Expression<int>? tzOffsetMin,
+    Expression<int>? msListened,
+    Expression<String>? title,
+    Expression<String>? artist,
+    Expression<int>? durationMs,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (videoId != null) 'video_id': videoId,
-      if (playedAt != null) 'played_at': playedAt,
+      if (startedAt != null) 'started_at': startedAt,
+      if (tzOffsetMin != null) 'tz_offset_min': tzOffsetMin,
+      if (msListened != null) 'ms_listened': msListened,
+      if (title != null) 'title': title,
+      if (artist != null) 'artist': artist,
+      if (durationMs != null) 'duration_ms': durationMs,
     });
   }
 
-  PlaysCompanion copyWith({
+  ListensCompanion copyWith({
     Value<int>? id,
     Value<String>? videoId,
-    Value<DateTime>? playedAt,
+    Value<int>? startedAt,
+    Value<int>? tzOffsetMin,
+    Value<int?>? msListened,
+    Value<String>? title,
+    Value<String>? artist,
+    Value<int>? durationMs,
   }) {
-    return PlaysCompanion(
+    return ListensCompanion(
       id: id ?? this.id,
       videoId: videoId ?? this.videoId,
-      playedAt: playedAt ?? this.playedAt,
+      startedAt: startedAt ?? this.startedAt,
+      tzOffsetMin: tzOffsetMin ?? this.tzOffsetMin,
+      msListened: msListened ?? this.msListened,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      durationMs: durationMs ?? this.durationMs,
     );
   }
 
@@ -2050,18 +2293,38 @@ class PlaysCompanion extends UpdateCompanion<Play> {
     if (videoId.present) {
       map['video_id'] = Variable<String>(videoId.value);
     }
-    if (playedAt.present) {
-      map['played_at'] = Variable<DateTime>(playedAt.value);
+    if (startedAt.present) {
+      map['started_at'] = Variable<int>(startedAt.value);
+    }
+    if (tzOffsetMin.present) {
+      map['tz_offset_min'] = Variable<int>(tzOffsetMin.value);
+    }
+    if (msListened.present) {
+      map['ms_listened'] = Variable<int>(msListened.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (artist.present) {
+      map['artist'] = Variable<String>(artist.value);
+    }
+    if (durationMs.present) {
+      map['duration_ms'] = Variable<int>(durationMs.value);
     }
     return map;
   }
 
   @override
   String toString() {
-    return (StringBuffer('PlaysCompanion(')
+    return (StringBuffer('ListensCompanion(')
           ..write('id: $id, ')
           ..write('videoId: $videoId, ')
-          ..write('playedAt: $playedAt')
+          ..write('startedAt: $startedAt, ')
+          ..write('tzOffsetMin: $tzOffsetMin, ')
+          ..write('msListened: $msListened, ')
+          ..write('title: $title, ')
+          ..write('artist: $artist, ')
+          ..write('durationMs: $durationMs')
           ..write(')'))
         .toString();
   }
@@ -2905,10 +3168,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TracksTable tracks = $TracksTable(this);
   late final $PlaylistTracksTable playlistTracks = $PlaylistTracksTable(this);
   late final $CacheEntriesTable cacheEntries = $CacheEntriesTable(this);
-  late final $PlaysTable plays = $PlaysTable(this);
+  late final $ListensTable listens = $ListensTable(this);
   late final $PrefsTable prefs = $PrefsTable(this);
   late final $LocalFoldersTable localFolders = $LocalFoldersTable(this);
   late final $LocalFilesTable localFiles = $LocalFilesTable(this);
+  late final Index listensStartedAt = Index(
+    'listens_started_at',
+    'CREATE INDEX listens_started_at ON listens (started_at)',
+  );
+  late final Index listensOnce = Index(
+    'listens_once',
+    'CREATE UNIQUE INDEX listens_once ON listens (video_id, started_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2918,10 +3189,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     tracks,
     playlistTracks,
     cacheEntries,
-    plays,
+    listens,
     prefs,
     localFolders,
     localFiles,
+    listensStartedAt,
+    listensOnce,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -4291,19 +4564,30 @@ typedef $$CacheEntriesTableProcessedTableManager =
       CacheEntry,
       PrefetchHooks Function()
     >;
-typedef $$PlaysTableCreateCompanionBuilder = PlaysCompanion Function({
+typedef $$ListensTableCreateCompanionBuilder = ListensCompanion Function({
   Value<int> id,
   required String videoId,
-  required DateTime playedAt,
+  required int startedAt,
+  Value<int> tzOffsetMin,
+  Value<int?> msListened,
+  Value<String> title,
+  Value<String> artist,
+  Value<int> durationMs,
 });
-typedef $$PlaysTableUpdateCompanionBuilder = PlaysCompanion Function({
+typedef $$ListensTableUpdateCompanionBuilder = ListensCompanion Function({
   Value<int> id,
   Value<String> videoId,
-  Value<DateTime> playedAt,
+  Value<int> startedAt,
+  Value<int> tzOffsetMin,
+  Value<int?> msListened,
+  Value<String> title,
+  Value<String> artist,
+  Value<int> durationMs,
 });
 
-class $$PlaysTableFilterComposer extends Composer<_$AppDatabase, $PlaysTable> {
-  $$PlaysTableFilterComposer({
+class $$ListensTableFilterComposer
+    extends Composer<_$AppDatabase, $ListensTable> {
+  $$ListensTableFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -4320,15 +4604,40 @@ class $$PlaysTableFilterComposer extends Composer<_$AppDatabase, $PlaysTable> {
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<DateTime> get playedAt => $composableBuilder(
-    column: $table.playedAt,
+  ColumnFilters<int> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get tzOffsetMin => $composableBuilder(
+    column: $table.tzOffsetMin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get msListened => $composableBuilder(
+    column: $table.msListened,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get artist => $composableBuilder(
+    column: $table.artist,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
     builder: (column) => ColumnFilters(column),
   );
 }
 
-class $$PlaysTableOrderingComposer
-    extends Composer<_$AppDatabase, $PlaysTable> {
-  $$PlaysTableOrderingComposer({
+class $$ListensTableOrderingComposer
+    extends Composer<_$AppDatabase, $ListensTable> {
+  $$ListensTableOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -4345,15 +4654,40 @@ class $$PlaysTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<DateTime> get playedAt => $composableBuilder(
-    column: $table.playedAt,
+  ColumnOrderings<int> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get tzOffsetMin => $composableBuilder(
+    column: $table.tzOffsetMin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get msListened => $composableBuilder(
+    column: $table.msListened,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get artist => $composableBuilder(
+    column: $table.artist,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
     builder: (column) => ColumnOrderings(column),
   );
 }
 
-class $$PlaysTableAnnotationComposer
-    extends Composer<_$AppDatabase, $PlaysTable> {
-  $$PlaysTableAnnotationComposer({
+class $$ListensTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ListensTable> {
+  $$ListensTableAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -4366,56 +4700,102 @@ class $$PlaysTableAnnotationComposer
   GeneratedColumn<String> get videoId =>
       $composableBuilder(column: $table.videoId, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get playedAt =>
-      $composableBuilder(column: $table.playedAt, builder: (column) => column);
+  GeneratedColumn<int> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get tzOffsetMin => $composableBuilder(
+    column: $table.tzOffsetMin,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get msListened => $composableBuilder(
+    column: $table.msListened,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get artist =>
+      $composableBuilder(column: $table.artist, builder: (column) => column);
+
+  GeneratedColumn<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => column,
+  );
 }
 
-class $$PlaysTableTableManager
+class $$ListensTableTableManager
     extends
         RootTableManager<
           _$AppDatabase,
-          $PlaysTable,
-          Play,
-          $$PlaysTableFilterComposer,
-          $$PlaysTableOrderingComposer,
-          $$PlaysTableAnnotationComposer,
-          $$PlaysTableCreateCompanionBuilder,
-          $$PlaysTableUpdateCompanionBuilder,
-          (Play, BaseReferences<_$AppDatabase, $PlaysTable, Play>),
-          Play,
+          $ListensTable,
+          Listen,
+          $$ListensTableFilterComposer,
+          $$ListensTableOrderingComposer,
+          $$ListensTableAnnotationComposer,
+          $$ListensTableCreateCompanionBuilder,
+          $$ListensTableUpdateCompanionBuilder,
+          (Listen, BaseReferences<_$AppDatabase, $ListensTable, Listen>),
+          Listen,
           PrefetchHooks Function()
         > {
-  $$PlaysTableTableManager(_$AppDatabase db, $PlaysTable table)
+  $$ListensTableTableManager(_$AppDatabase db, $ListensTable table)
     : super(
         TableManagerState(
           db: db,
           table: table,
           createFilteringComposer: () =>
-              $$PlaysTableFilterComposer($db: db, $table: table),
+              $$ListensTableFilterComposer($db: db, $table: table),
           createOrderingComposer: () =>
-              $$PlaysTableOrderingComposer($db: db, $table: table),
+              $$ListensTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
-              $$PlaysTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback: ({
-            Value<int> id = const Value.absent(),
-            Value<String> videoId = const Value.absent(),
-            Value<DateTime> playedAt = const Value.absent(),
-          }) => PlaysCompanion(id: id, videoId: videoId, playedAt: playedAt),
+              $$ListensTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> videoId = const Value.absent(),
+                Value<int> startedAt = const Value.absent(),
+                Value<int> tzOffsetMin = const Value.absent(),
+                Value<int?> msListened = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> artist = const Value.absent(),
+                Value<int> durationMs = const Value.absent(),
+              }) => ListensCompanion(
+                id: id,
+                videoId: videoId,
+                startedAt: startedAt,
+                tzOffsetMin: tzOffsetMin,
+                msListened: msListened,
+                title: title,
+                artist: artist,
+                durationMs: durationMs,
+              ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
                 required String videoId,
-                required DateTime playedAt,
-              }) => PlaysCompanion.insert(
+                required int startedAt,
+                Value<int> tzOffsetMin = const Value.absent(),
+                Value<int?> msListened = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> artist = const Value.absent(),
+                Value<int> durationMs = const Value.absent(),
+              }) => ListensCompanion.insert(
                 id: id,
                 videoId: videoId,
-                playedAt: playedAt,
+                startedAt: startedAt,
+                tzOffsetMin: tzOffsetMin,
+                msListened: msListened,
+                title: title,
+                artist: artist,
+                durationMs: durationMs,
               ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$PlaysTable, Play>(table),
-                  BaseReferences<_$AppDatabase, $PlaysTable, Play>(
+                  e.readTable<$ListensTable, Listen>(table),
+                  BaseReferences<_$AppDatabase, $ListensTable, Listen>(
                     db,
                     table,
                     e,
@@ -4428,18 +4808,18 @@ class $$PlaysTableTableManager
       );
 }
 
-typedef $$PlaysTableProcessedTableManager =
+typedef $$ListensTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
-      $PlaysTable,
-      Play,
-      $$PlaysTableFilterComposer,
-      $$PlaysTableOrderingComposer,
-      $$PlaysTableAnnotationComposer,
-      $$PlaysTableCreateCompanionBuilder,
-      $$PlaysTableUpdateCompanionBuilder,
-      (Play, BaseReferences<_$AppDatabase, $PlaysTable, Play>),
-      Play,
+      $ListensTable,
+      Listen,
+      $$ListensTableFilterComposer,
+      $$ListensTableOrderingComposer,
+      $$ListensTableAnnotationComposer,
+      $$ListensTableCreateCompanionBuilder,
+      $$ListensTableUpdateCompanionBuilder,
+      (Listen, BaseReferences<_$AppDatabase, $ListensTable, Listen>),
+      Listen,
       PrefetchHooks Function()
     >;
 typedef $$PrefsTableCreateCompanionBuilder = PrefsCompanion Function({
@@ -4964,8 +5344,8 @@ class $AppDatabaseManager {
       $$PlaylistTracksTableTableManager(_db, _db.playlistTracks);
   $$CacheEntriesTableTableManager get cacheEntries =>
       $$CacheEntriesTableTableManager(_db, _db.cacheEntries);
-  $$PlaysTableTableManager get plays =>
-      $$PlaysTableTableManager(_db, _db.plays);
+  $$ListensTableTableManager get listens =>
+      $$ListensTableTableManager(_db, _db.listens);
   $$PrefsTableTableManager get prefs =>
       $$PrefsTableTableManager(_db, _db.prefs);
   $$LocalFoldersTableTableManager get localFolders =>

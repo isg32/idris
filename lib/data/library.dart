@@ -265,16 +265,16 @@ class Library {
   /// The last tracks played, each once.
   Stream<List<TrackInPlaylist>> watchRecentlyPlayed({int limit = 8}) {
     final query = db.customSelect(
-      'SELECT t.*, MAX(pl.played_at) AS at, '
+      'SELECT t.*, MAX(l.started_at) AS at, '
       '  (SELECT pt.playlist_id FROM playlist_tracks pt '
       '     WHERE pt.video_id = t.video_id LIMIT 1) AS pid, '
       '  (SELECT p.title FROM playlist_tracks pt JOIN playlists p '
       '     ON p.id = pt.playlist_id WHERE pt.video_id = t.video_id LIMIT 1) '
       '     AS ptitle '
-      'FROM plays pl JOIN tracks t ON t.video_id = pl.video_id '
+      'FROM listens l JOIN tracks t ON t.video_id = l.video_id '
       'GROUP BY t.video_id ORDER BY at DESC LIMIT ?',
       variables: [Variable.withInt(limit)],
-      readsFrom: {db.plays, db.tracks, db.playlistTracks, db.playlists},
+      readsFrom: {db.listens, db.tracks, db.playlistTracks, db.playlists},
     );
     return query.watch().map(
       (rows) => [
@@ -283,17 +283,65 @@ class Library {
             track: db.tracks.map(r.data),
             playlistId: r.read<int?>('pid') ?? 0,
             playlistTitle: r.read<String?>('ptitle') ?? '',
-            at: DateTime.fromMillisecondsSinceEpoch(r.read<int>('at') * 1000),
+            at: DateTime.fromMillisecondsSinceEpoch(r.read<int>('at')),
           ),
       ],
     );
   }
 
-  Future<void> recordPlay(String videoId, {DateTime? at}) => db
-      .into(db.plays)
+  // ------------------------------------------------------------------ listens
+
+  /// Counts a listen of [track], started at [startedAt] and heard for
+  /// [heard] so far (it grows with [setListened]); returns its row. The
+  /// same track starting at the same moment is the same listen, kept once.
+  Future<int> addListen(Track track, DateTime startedAt, Duration heard) => db
+      .into(db.listens)
       .insert(
-        PlaysCompanion.insert(videoId: videoId, playedAt: at ?? DateTime.now()),
+        ListensCompanion.insert(
+          videoId: track.videoId,
+          startedAt: startedAt.millisecondsSinceEpoch,
+          tzOffsetMin: Value(startedAt.timeZoneOffset.inMinutes),
+          msListened: Value(heard.inMilliseconds),
+          title: Value(track.title),
+          artist: Value(track.channel),
+          durationMs: Value(track.durationMs),
+        ),
+        mode: InsertMode.insertOrReplace,
       );
+
+  Future<void> setListened(int id, Duration heard) =>
+      (db.update(db.listens)..where((l) => l.id.equals(id))).write(
+        ListensCompanion(msListened: Value(heard.inMilliseconds)),
+      );
+
+  /// How many listens there are, and since when (for Export and Import).
+  Future<({int count, DateTime? first})> listenSpan() async {
+    final r = await db
+        .customSelect(
+          'SELECT COUNT(*) AS n, MIN(started_at) AS first FROM listens',
+          readsFrom: {db.listens},
+        )
+        .getSingle();
+    final first = r.read<int?>('first');
+    return (
+      count: r.read<int>('n'),
+      first: first == null ? null : DateTime.fromMillisecondsSinceEpoch(first),
+    );
+  }
+
+  /// Adds [listens] from a backup to the history here, in one go. A listen
+  /// already here (the same track at the same moment) is skipped, so
+  /// importing the same file twice counts nothing twice. Returns how many
+  /// were new.
+  Future<int> importListens(List<ListensCompanion> listens) =>
+      db.transaction(() async {
+        final before = (await listenSpan()).count;
+        await db.batch(
+          (b) =>
+              b.insertAll(db.listens, listens, mode: InsertMode.insertOrIgnore),
+        );
+        return (await listenSpan()).count - before;
+      });
 
   Future<Track?> track(String videoId) => (db.select(
     db.tracks,
@@ -369,23 +417,126 @@ class Library {
 
   // ------------------------------------------------------------ export/import
 
-  /// The library as JSON: the playlists (YouTube IDs and titles) and what is
-  /// pinned. Audio isn't included; it re-caches.
-  Future<String> exportJson() async {
+  /// The library as JSON: the playlists (YouTube IDs and titles), what is
+  /// pinned and, with [history], every listen (Rewind), so a restore brings
+  /// them back. Audio isn't included; it re-caches.
+  ///
+  /// Version 2 added `listens`: a list of fields and rows of values, which
+  /// keeps a long history small. Version 1 files still import.
+  Future<String> exportJson({bool history = true}) async {
     final playlists = await allPlaylists();
     final pinnedTracks = await (db.select(
       db.tracks,
     )..where((t) => t.pinned.equals(true))).get();
-    return const JsonEncoder.withIndent('  ').convert({
+    final listens = history
+        ? await (db.select(
+            db.listens,
+          )..orderBy([(l) => OrderingTerm.asc(l.startedAt)])).get()
+        : const <Listen>[];
+    // Not indented: a long history would be several times the size.
+    return jsonEncode({
       'app': 'idris',
-      'version': 1,
+      'version': 2,
       'playlists': [
         for (final p in playlists)
           {'id': p.ytId, 'title': p.title, 'pinned': p.pinned},
       ],
       'pinnedTracks': [for (final t in pinnedTracks) t.videoId],
+      if (history)
+        'listens': {
+          'fields': listenFields,
+          'rows': [
+            for (final l in listens)
+              [
+                l.videoId,
+                l.startedAt,
+                l.tzOffsetMin,
+                l.msListened,
+                l.title,
+                l.artist,
+                l.durationMs,
+              ],
+          ],
+        },
     });
   }
+
+  /// The order of a listen's values in an export.
+  static const listenFields = [
+    'videoId',
+    'startedAt',
+    'tzOffsetMin',
+    'msListened',
+    'title',
+    'artist',
+    'durationMs',
+  ];
+
+  /// The listens in an export (none in a version 1 file). The file may have
+  /// been edited or come from anywhere, so each row is checked and one that
+  /// doesn't make sense is left out, not the whole file.
+  static List<ListensCompanion> parseListens(String json, {DateTime? now}) {
+    final data = jsonDecode(json);
+    if (data is! Map || data['app'] != 'idris') {
+      throw const FormatException('Not an Idris library file');
+    }
+    final listens = data['listens'];
+    if (listens is! Map) return const [];
+    final fields = listens['fields'];
+    final rows = listens['rows'];
+    if (fields is! List || rows is! List) return const [];
+    final at = {for (final f in listenFields) f: fields.indexOf(f)};
+    if (at['videoId']! < 0 || at['startedAt']! < 0) return const [];
+    // Plays before 2000 or more than a day ahead aren't real.
+    final earliest = DateTime.utc(2000).millisecondsSinceEpoch;
+    final latest = (now ?? DateTime.now())
+        .add(const Duration(days: 1))
+        .millisecondsSinceEpoch;
+    const day = 24 * 60 * 60 * 1000;
+    Object? field(List<Object?> row, String name) {
+      final i = at[name]!;
+      return i >= 0 && i < row.length ? row[i] : null;
+    }
+
+    String text(Object? v) {
+      final s = v is String ? v : '';
+      return s.length > 300 ? s.substring(0, 300) : s;
+    }
+
+    final out = <ListensCompanion>[];
+    for (final row in rows.take(maxImportedListens)) {
+      if (row is! List) continue;
+      final id = field(row, 'videoId');
+      final started = field(row, 'startedAt');
+      if (id is! String || id.isEmpty || id.length > 512) continue;
+      if (started is! int || started < earliest || started > latest) continue;
+      final tz = field(row, 'tzOffsetMin');
+      final dur = field(row, 'durationMs');
+      final heard = field(row, 'msListened');
+      final duration = dur is int && dur > 0 && dur <= day ? dur : 0;
+      // Heard no longer than the track (with room for a slow stream), or a
+      // day when its length isn't known.
+      final most = duration > 0 ? duration * 2 + 60000 : day;
+      out.add(
+        ListensCompanion.insert(
+          videoId: id,
+          startedAt: started,
+          tzOffsetMin: Value(tz is int && tz.abs() <= 14 * 60 ? tz : 0),
+          msListened: Value(
+            heard is int && heard >= 0 && heard <= most ? heard : null,
+          ),
+          title: Value(text(field(row, 'title'))),
+          artist: Value(text(field(row, 'artist'))),
+          durationMs: Value(duration),
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// More than anyone plays in a lifetime of Idris; a file with more is
+  /// cut there rather than filling the phone.
+  static const maxImportedListens = 2000000;
 
   /// The playlist IDs (and pinned flags) in an export.
   static List<({String id, bool pinned})> parseExport(String json) {

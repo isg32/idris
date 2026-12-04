@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android's backup (Android 11 and older; data_extraction_rules.xml is the
+  same for 12 and later). Everything Idris keeps is backed up — the library
+  database (playlists, pins, settings and the listening history Rewind
+  counts), chosen covers, saved lyrics — except what can be fetched again
+  or isn't worth keeping. The audio cache above all: Android stops backing
+  up an app whose data passes 25 MB, so the cache would keep the library
+  from being backed up at all.
+-->
+<full-backup-content>
+    <exclude domain="file" path="audio/" />
+    <exclude domain="file" path="updates/" />
+    <exclude domain="file" path="crashes/" />
+</full-backup-content>

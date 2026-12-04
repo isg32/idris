@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -15,6 +16,7 @@ import '../platform/lyrics.dart';
 import '../platform/youtube.dart';
 import 'library.dart';
 import 'models.dart';
+import 'rewind.dart';
 
 /// Set in main() (overridden), so the media service and the pages share
 /// one library, cache and player.
@@ -176,6 +178,21 @@ final artworkProvider = FutureProvider.family<File?, String>((ref, videoId) {
   final on = ref.watch(settingsProvider).value?.artwork ?? true;
   if (!on) return Future.value();
   return ref.watch(cacheManagerProvider).artwork(videoId);
+});
+
+// ------------------------------------------------------------------- rewind
+
+/// A period's listening, live: again with every listen added or grown.
+final rewindProvider = StreamProvider.family<RewindStats, RewindPeriod>(
+  (ref, period) => Rewind(ref.watch(libraryProvider).db).watch(period),
+);
+
+/// Whether it's 11:11 to 11:15 (morning or evening), when Rewind opens.
+final rewindOpenProvider = StreamProvider<bool>((ref) {
+  // Back in the app: look at the clock again straight away.
+  final lifecycle = AppLifecycleListener(onResume: ref.invalidateSelf);
+  ref.onDispose(lifecycle.dispose);
+  return watchRewindOpen();
 });
 
 // ------------------------------------------------------------------ network

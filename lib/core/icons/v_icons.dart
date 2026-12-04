@@ -63,7 +63,10 @@ enum VIcon {
   back('M15 6l-6 6l6 6'),
   check('M5 12l5 5l9-10'),
   search('M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M16 16l5 5'),
-  close('M6 6l12 12M18 6L6 18');
+  close('M6 6l12 12M18 6L6 18'),
+
+  /// A clock turning back (Rewind).
+  rewind('M4.6 13a7.5 7.5 0 1 0 1.9-6.4M4 4v3.5h3.5M12 8.5v4l2.5 1.5');
 
   const VIcon(this.svgPath);
 

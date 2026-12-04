@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 
+import '../../core/format.dart';
 import '../../core/icons/v_icons.dart';
 import '../../core/theme/v_text.dart';
 import '../../core/widgets/v_buttons.dart';
@@ -19,6 +20,7 @@ import '../../core/widgets/v_ink.dart';
 import '../../core/widgets/v_list.dart';
 import '../../core/widgets/v_page.dart';
 import '../../core/widgets/v_progress.dart';
+import '../../data/db/database.dart';
 import '../../data/library.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
@@ -221,12 +223,22 @@ class SettingsPage extends ConsumerWidget {
             ),
             VListRow(
               title: 'Export library',
-              subtitle: 'Playlists as JSON',
-              onTap: () => _export(context, ref),
+              subtitle: s.exportHistory
+                  ? 'Playlists, pins and listening history, as JSON'
+                  : 'Playlists and pins, as JSON',
+              onTap: () => _export(context, ref, history: s.exportHistory),
+            ),
+            VListRow(
+              title: 'Include listening history',
+              subtitle: 'Every play Rewind counts, so a restore brings it back',
+              trailing: VSwitch(
+                value: s.exportHistory,
+                onChanged: (v) => set('exportHistory', '$v'),
+              ),
             ),
             VListRow(
               title: 'Import library',
-              subtitle: 'Adds playlists from a file',
+              subtitle: 'Adds playlists and listening history from a file',
               onTap: () => _import(context, ref),
             ),
           ],
@@ -429,8 +441,12 @@ Future<void> _confirmClear(BuildContext context, WidgetRef ref, int bytes) =>
       ),
     );
 
-Future<void> _export(BuildContext context, WidgetRef ref) async {
-  final json = await ref.read(libraryProvider).exportJson();
+Future<void> _export(
+  BuildContext context,
+  WidgetRef ref, {
+  required bool history,
+}) async {
+  final json = await ref.read(libraryProvider).exportJson(history: history);
   try {
     final path = await FilePicker.saveFile(
       dialogTitle: 'Export library',
@@ -453,7 +469,12 @@ Future<void> _import(BuildContext context, WidgetRef ref) async {
   if (path == null) return;
   final library = ref.read(libraryProvider);
   try {
-    final items = Library.parseExport(await File(path).readAsString());
+    final text = await File(path).readAsString();
+    final items = Library.parseExport(text);
+    final listens = Library.parseListens(text);
+    if (listens.isNotEmpty && context.mounted) {
+      await _offerHistory(context, library, listens);
+    }
     for (final item in items) {
       try {
         final id = await library.importPlaylist(await fetchPlaylist(item.id));
@@ -472,4 +493,66 @@ Future<void> _import(BuildContext context, WidgetRef ref) async {
       builder: (_) => Text(e.message, style: VText.body),
     );
   }
+}
+
+/// An export with listening history: merge it with this device's, or
+/// leave it (playlists only). Merging skips plays already here.
+Future<void> _offerHistory(
+  BuildContext context,
+  Library library,
+  List<ListensCompanion> listens,
+) async {
+  final here = (await library.listenSpan()).count;
+  final starts = [for (final l in listens) l.startedAt.value]..sort();
+  String day(int ms) =>
+      VFormat.longDate(DateTime.fromMillisecondsSinceEpoch(ms));
+  if (!context.mounted) return;
+  await showVSheet<void>(
+    context,
+    title: 'Listening history',
+    builder: (sheet) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'This file has ${listens.length} plays, from ${day(starts.first)} '
+          'to ${day(starts.last)}. This device has $here.',
+          style: VText.inter(14, height: 1.45),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Merging keeps both and skips plays that are already here, so '
+          'importing twice counts nothing twice.',
+          style: VText.footnote,
+        ),
+        const SizedBox(height: 18),
+        VButton.primary(
+          'Merge history',
+          onPressed: () async {
+            Navigator.of(sheet).pop();
+            String said;
+            try {
+              final added = await library.importListens(listens);
+              said = added == 0
+                  ? 'Every play in the file was already here.'
+                  : 'Added ${VFormat.count(added, 'play')} to your history.';
+            } on Object catch (e) {
+              debugPrint('Importing listening history failed: $e');
+              said = 'Couldn\'t add the listening history. Nothing changed.';
+            }
+            if (!context.mounted) return;
+            await showVSheet<void>(
+              context,
+              title: 'Listening history',
+              builder: (_) => Text(said, style: VText.body),
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        VButton.secondary(
+          'Playlists only',
+          onPressed: () => Navigator.of(sheet).pop(),
+        ),
+      ],
+    ),
+  );
 }

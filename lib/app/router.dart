@@ -10,6 +10,8 @@ import '../features/onboarding/onboarding_page.dart';
 import '../features/player/player_page.dart';
 import '../features/player/player_sheet.dart';
 import '../features/playlist/playlist_page.dart';
+import '../features/rewind/rewind_page.dart';
+import '../features/rewind/rewind_story.dart';
 import '../features/settings/about_page.dart';
 import '../features/settings/settings_page.dart';
 import 'shell.dart';
@@ -23,6 +25,8 @@ abstract final class Routes {
   static const player = '/player';
   static const about = '/about';
   static const local = '/local';
+  static const rewind = '/rewind';
+  static const rewindStory = '/rewind/story';
   static String playlist(int id) => '/playlist/$id';
 }
 
@@ -101,6 +105,23 @@ GoRouter buildRouter({required bool onboarded}) => GoRouter(
       pageBuilder: (context, state) => VLayout.of(context).framed
           ? NoTransitionPage<void>(key: state.pageKey, child: const LocalPage())
           : CupertinoPage<void>(key: state.pageKey, child: const LocalPage()),
+    ),
+    GoRoute(
+      parentNavigatorKey: _rootKey,
+      path: Routes.rewind,
+      // As "On this phone": a sidebar section in a window, a page on a
+      // phone.
+      pageBuilder: (context, state) => VLayout.of(context).framed
+          ? NoTransitionPage<void>(
+              key: state.pageKey,
+              child: const RewindPage(),
+            )
+          : CupertinoPage<void>(key: state.pageKey, child: const RewindPage()),
+    ),
+    GoRoute(
+      parentNavigatorKey: _rootKey,
+      path: Routes.rewindStory,
+      pageBuilder: (context, state) => fadePage(state, const RewindStory()),
     ),
     GoRoute(
       parentNavigatorKey: _rootKey,

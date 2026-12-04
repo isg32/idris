@@ -66,11 +66,31 @@ class CacheEntries extends Table {
   Set<Column<Object>> get primaryKey => {videoId};
 }
 
-/// Each time a track started playing ("Recently played").
-class Plays extends Table {
+/// A track heard long enough to count (see `ListenTracker`): Recently
+/// played and Rewind. Its title, artist and length are copied in when it's
+/// played, so the history outlives the track's row, which goes when no
+/// playlist or folder holds it any more.
+@TableIndex(name: 'listens_started_at', columns: {#startedAt})
+@TableIndex(name: 'listens_once', columns: {#videoId, #startedAt}, unique: true)
+class Listens extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get videoId => text()();
-  DateTimeColumn get playedAt => dateTime()();
+
+  /// When it started, in milliseconds since the epoch (UTC). With
+  /// [videoId], what makes a listen the same one in a backup and here.
+  IntColumn get startedAt => integer()();
+
+  /// The device's offset from UTC then, in minutes, so "the hour you
+  /// listen" stays right after travel or on a restored phone.
+  IntColumn get tzOffsetMin => integer().withDefault(const Constant(0))();
+
+  /// How long it was heard; null for plays from before Rewind, which were
+  /// counted without it.
+  IntColumn get msListened => integer().nullable()();
+
+  TextColumn get title => text().withDefault(const Constant(''))();
+  TextColumn get artist => text().withDefault(const Constant(''))();
+  IntColumn get durationMs => integer().withDefault(const Constant(0))();
 }
 
 /// A folder on the phone the user chose for "On this phone" (a Storage
@@ -114,7 +134,7 @@ class Prefs extends Table {
     Tracks,
     PlaylistTracks,
     CacheEntries,
-    Plays,
+    Listens,
     Prefs,
     LocalFolders,
     LocalFiles,
@@ -125,7 +145,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'idris'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -139,6 +159,30 @@ class AppDatabase extends _$AppDatabase {
         // Music from folders on the phone.
         await m.createTable(localFolders);
         await m.createTable(localFiles);
+      }
+      if (from < 4) {
+        // Listens (Rewind) replace plays, which had no listening time and
+        // lost their names with their tracks. Old plays come along with
+        // the names still known, and no time.
+        await m.createTable(listens);
+        await m.createIndex(listensStartedAt);
+        await m.createIndex(listensOnce);
+        final plays = await customSelect(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+          "AND name = 'plays'",
+        ).get();
+        if (plays.isNotEmpty) {
+          await customStatement(
+            'INSERT OR IGNORE INTO listens (video_id, started_at, '
+            'tz_offset_min, ms_listened, title, artist, duration_ms) '
+            'SELECT pl.video_id, pl.played_at * 1000, ?, NULL, '
+            "COALESCE(t.title, ''), COALESCE(t.channel, ''), "
+            'COALESCE(t.duration_ms, 0) '
+            'FROM plays pl LEFT JOIN tracks t ON t.video_id = pl.video_id',
+            [DateTime.now().timeZoneOffset.inMinutes],
+          );
+          await customStatement('DROP TABLE plays');
+        }
       }
     },
     beforeOpen: (details) async {

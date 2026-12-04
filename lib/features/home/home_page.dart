@@ -17,6 +17,7 @@ import '../../data/providers.dart';
 import '../common.dart';
 import '../../platform/local_music.dart';
 import '../library/import_sheet.dart';
+import '../rewind/rewind_page.dart';
 import '../settings/update.dart';
 
 /// Home: what's playing, recently added, recently played, playlists.
@@ -84,6 +85,8 @@ class HomePage extends ConsumerWidget {
         const OfflineBanner(),
         // "Idris 1.1.0 is out", until it's closed.
         const UpdateCard(closable: true),
+        // 11:11 to 11:15, morning and evening.
+        if (ref.watch(rewindOpenProvider).value ?? false) const RewindCard(),
         if (empty) const _Empty(),
         if (lastSync != null && lastSync.added > 0)
           VFootnote('Synced · ${lastSync.added} new'),

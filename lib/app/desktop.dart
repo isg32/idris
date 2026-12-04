@@ -192,6 +192,16 @@ class _SidebarState extends ConsumerState<_Sidebar> {
                     on: here == Routes.local,
                     onTap: () => _open(Routes.local),
                   ),
+                  // From 11:11 to 11:15; open, it stays until left.
+                  if ((ref.watch(rewindOpenProvider).value ?? false) ||
+                      here == Routes.rewind)
+                    _Item(
+                      rail: rail,
+                      icon: VIcon.rewind,
+                      label: 'Rewind',
+                      on: here == Routes.rewind,
+                      onTap: () => _open(Routes.rewind),
+                    ),
                   _Item(
                     rail: rail,
                     icon: VIcon.gear,

@@ -72,6 +72,7 @@ class Settings {
     this.syncOnOpen = true,
     this.artwork = true,
     this.volumeSkip = true,
+    this.exportHistory = true,
   });
 
   static const int defaultCacheLimitGb = 5;
@@ -96,6 +97,9 @@ class Settings {
   /// previous); a tap still changes the volume.
   final bool volumeSkip;
 
+  /// Export library includes the listening history (Rewind).
+  final bool exportHistory;
+
   int? get cacheLimitBytes =>
       cacheLimitGb == 0 ? null : cacheLimitGb * 1024 * 1024 * 1024;
 
@@ -108,6 +112,7 @@ class Settings {
     syncOnOpen: p['syncOnOpen'] != 'false',
     artwork: p['artwork'] != 'false',
     volumeSkip: p['volumeSkip'] != 'false',
+    exportHistory: p['exportHistory'] != 'false',
   );
 }
 

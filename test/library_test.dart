@@ -101,9 +101,14 @@ void main() {
 
   test('recently played lists each track once, newest first', () async {
     await library.importPlaylist(pl(['a', 'b']));
-    await library.recordPlay('a', at: DateTime(2026, 11, 1, 9));
-    await library.recordPlay('b', at: DateTime(2026, 11, 1, 10));
-    await library.recordPlay('a', at: DateTime(2026, 11, 1, 11));
+    Future<void> play(String id, int hour) async => library.addListen(
+      (await library.track(id))!,
+      DateTime(2026, 11, 1, hour),
+      const Duration(minutes: 1),
+    );
+    await play('a', 9);
+    await play('b', 10);
+    await play('a', 11);
     final r = await library.watchRecentlyPlayed().first;
     expect(r.map((x) => x.track.videoId), ['a', 'b']);
     expect(r.first.playlistTitle, 'Daily chants');
