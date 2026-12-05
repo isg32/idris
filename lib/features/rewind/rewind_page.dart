@@ -20,6 +20,7 @@ import '../../data/providers.dart';
 import '../../data/rewind.dart';
 import '../common.dart';
 import '../player/mini_player.dart';
+import 'rewind_generating.dart';
 import 'rewind_story.dart';
 
 /// The period Rewind shows (Month when it opens).
@@ -37,13 +38,23 @@ class _Period extends Notifier<RewindPeriod> {
 /// Rewind: your listening, live — minutes, top tracks and artists, the
 /// hours you listen, streaks. Opened from Home (or the sidebar) between
 /// 11:11 and 11:15; once open, it stays until closed.
+/// Time heard: minutes, or the seconds while under one (not "0 min").
+String _heard(Duration d) => d < const Duration(minutes: 1)
+    ? '${d.inSeconds} s'
+    : '${VFormat.thousands(d.inMinutes)} min';
+
 class RewindPage extends ConsumerWidget {
-  const RewindPage({super.key});
+  const RewindPage({super.key, this.from = 'Home'});
+
+  /// Where it was opened from, for the back button on a phone.
+  final String from;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final period = ref.watch(rewindPeriodProvider);
-    final stats = ref.watch(rewindProvider(period)).value;
+    // Nothing until it's worked out and the "Generating" moment has passed.
+    final intro = ref.watch(rewindIntroProvider).hasValue;
+    final stats = intro ? ref.watch(rewindProvider(period)).value : null;
     final framed = VLayout.of(context).framed;
     final mini = ref.watch(sessionProvider.select((s) => s.active));
     final bottom = MediaQuery.paddingOf(context).bottom;
@@ -61,7 +72,7 @@ class RewindPage extends ConsumerWidget {
             onTap: () => openRewindStory(context),
           );
     final body = stats == null
-        ? const <Widget>[]
+        ? const <Widget>[Center(child: RewindGenerating())]
         : stats.isEmpty
         ? [const VFootnote('Nothing played in this stretch yet.')]
         : asideAndMain(
@@ -104,7 +115,7 @@ class RewindPage extends ConsumerWidget {
             children: body,
           )
         : VDetailPage(
-            backLabel: 'Home',
+            backLabel: from,
             onBack: () =>
                 context.canPop() ? context.pop() : context.go(Routes.home),
             title: 'Rewind',
@@ -159,7 +170,7 @@ class _Total extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                VFormat.thousands(minutes),
+                VFormat.listened(s.heard),
                 style: VText.doto(72, weight: 900, height: 1),
               ),
             ),
@@ -306,7 +317,7 @@ class _Artists extends StatelessWidget {
                     ),
                     Text(
                       a.heard > Duration.zero
-                          ? '${VFormat.thousands(a.heard.inMinutes)} min'
+                          ? _heard(a.heard)
                           : VFormat.count(a.plays, 'play'),
                       style: VText.secondary,
                     ),
@@ -463,6 +474,7 @@ class _RewindCountdownState extends State<RewindCountdown> {
 
 /// Opens Rewind: a section in a tablet's or desktop's sidebar, a page over
 /// Home on a phone.
-void openRewind(BuildContext context) => VLayout.of(context).framed
+void openRewind(BuildContext context, {String from = 'Home'}) =>
+    VLayout.of(context).framed
     ? context.go(Routes.rewind)
-    : unawaited(context.push(Routes.rewind));
+    : unawaited(context.push(Routes.rewind, extra: from));

@@ -6,7 +6,7 @@
 
 **Your mantras and calm music, from your own YouTube playlists — and nothing else.**
 
-![Version](https://img.shields.io/badge/version-2.5.0-000000?style=flat-square)
+![Version](https://img.shields.io/badge/version-2.5.1-000000?style=flat-square)
 ![Release](https://img.shields.io/github/v/release/isg32/idris?style=flat-square&color=000000&label=release)
 ![Flutter](https://img.shields.io/badge/Flutter-3.47-000000?style=flat-square&logo=flutter&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Android%20%C2%B7%20Linux-000000?style=flat-square&logo=android&logoColor=white)
@@ -46,7 +46,7 @@ Idris is a personal, sideloaded app, not distributed through the Play Store.
 | **Playlists** | Paste a public or unlisted playlist link (no sign-in). Re-synced when the app opens and on pull to refresh: new videos show under *Recently added*, removed ones drop out. A rename in Idris survives syncs. |
 | **On this phone** | Music from folders you choose on the phone, in one list at the top of Library: titles, artists and covers read from the files, played straight from them (never cached, no network). Pull down to pick up new files; removing a folder only takes it out of Idris. Uses Android's folder picker, so no storage permission. |
 | **Home** | Recently added, recently played and your playlists. |
-| **Rewind** | A Wrapped that's always up to date: minutes listened (this week, month, year or all time, against the one before), plays, streaks, the hours you listen, top artists and tracks. Then as stories, tap by tap, ending on a card to share, saved as a 1080 × 1920 picture. A track counts after 30 seconds, and only time with sound counts. It opens from Home (and the desktop sidebar) from 11:11 to 11:15, morning and evening; listening is counted all day. Kept on the device, and in Export library. |
+| **Rewind** | A Wrapped that's always up to date: minutes listened (this week, month, year or all time, against the one before), plays, streaks, the hours you listen, top artists and tracks. Then as stories, tap by tap, ending on a card to share, saved as a 1080 × 1920 picture. A track counts after 30 seconds, and only time with sound counts. It opens from Home (and the desktop sidebar) from 11:11 to 11:15, morning and evening, or any time by tapping the icon in Settings › About seven times; listening is counted all day. Each time it opens it saves the song playing and counts afresh. Kept on the device, and in Export library. |
 | **Player** | Full screen, growing out of the mini player and shrinking back into it with a swipe down. Loop (off, playlist, one track), repeat a track ×N (3 to 1008, then stop or next), sleep timer (15 to 60 min, custom or end of track, fading out), shuffle and a reorderable queue. |
 | **Lyrics** | Synced lyrics that follow the song (the line being sung in ink, the rest faded; tap a line to go there), or plain ones, from [LRCLIB](https://lrclib.net) (free and open, no account) or an `.lrc` file beside a local song. Looked up as each song starts and kept with it, so they're there offline and never looked up twice; a song with none is tried again after a week. In the player: a Lyrics button on a phone, beside the controls on a desktop. YouTube titles are tidied into artist and title first ("Mosquito (Official Video)" is "Mosquito"); when unsure, Idris shows none rather than another song's words. |
 | **Mini player** | Docked above the tab bar and on playlist pages, as in Spotify and Apple Music. |

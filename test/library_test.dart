@@ -120,6 +120,16 @@ void main() {
     final parsed = Library.parseExport(await library.exportJson());
     expect(parsed.single.id, 'PLtest');
     expect(parsed.single.pinned, isTrue);
+    expect(parsed.single.title, isNotEmpty);
+    // A version 1 file from before titles mattered, and one without.
+    final v1 = Library.parseExport(
+      '{"app":"idris","version":1,"playlists":[{"id":"PLa","title":"Deep '
+      'blue","pinned":true},{"id":"PLb"}],"pinnedTracks":[]}',
+    );
+    expect(v1.map((p) => (p.id, p.title, p.pinned)), [
+      ('PLa', 'Deep blue', true),
+      ('PLb', '', false),
+    ]);
     expect(
       () => Library.parseExport('{"app":"other"}'),
       throwsFormatException,

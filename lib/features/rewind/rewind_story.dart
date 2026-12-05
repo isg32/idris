@@ -19,6 +19,7 @@ import '../../core/widgets/v_ink.dart';
 import '../../data/providers.dart';
 import '../../data/rewind.dart';
 import '../common.dart';
+import 'rewind_generating.dart';
 import 'rewind_page.dart';
 
 /// Rewind as stories, one card at a time, as Wrapped does: the minutes,
@@ -86,8 +87,18 @@ class _RewindStoryState extends ConsumerState<RewindStory> {
   @override
   Widget build(BuildContext context) {
     final period = ref.watch(rewindPeriodProvider);
-    final s = ref.watch(rewindProvider(period)).value;
-    if (s == null || s.isEmpty) {
+    final intro = ref.watch(rewindIntroProvider).hasValue;
+    final s = intro ? ref.watch(rewindProvider(period)).value : null;
+    if (s == null) {
+      return const CupertinoPageScaffold(
+        backgroundColor: VColors.black,
+        child: VInkScope(
+          ink: VColors.white,
+          child: Center(child: RewindGenerating()),
+        ),
+      );
+    }
+    if (s.isEmpty) {
       return CupertinoPageScaffold(
         backgroundColor: VColors.black,
         child: VInkScope(
@@ -279,7 +290,7 @@ class _Minutes extends StatelessWidget {
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
         child: Text(
-          VFormat.thousands(m),
+          VFormat.listened(s.heard),
           style: VText.doto(112, weight: 900, height: 0.95),
         ),
       ),
@@ -344,7 +355,9 @@ class _TopArtist extends StatelessWidget {
       Text(
         [
           if (a.heard > Duration.zero)
-            '${VFormat.thousands(a.heard.inMinutes)} minutes'
+            a.heard < const Duration(minutes: 1)
+                ? '${a.heard.inSeconds} seconds'
+                : '${VFormat.thousands(a.heard.inMinutes)} minutes'
           else
             VFormat.count(a.plays, 'play'),
           if (share > 0) '${(share * 100).round()} % of all you heard',
@@ -630,7 +643,7 @@ class ShareCard extends StatelessWidget {
                         Expanded(
                           child: number(
                             'Minutes Listened',
-                            VFormat.thousands(s.heard.inMinutes),
+                            VFormat.listened(s.heard),
                           ),
                         ),
                         const SizedBox(width: 12),

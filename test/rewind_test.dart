@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:idris/data/db/database.dart';
 import 'package:idris/data/library.dart';
+import 'package:idris/data/providers.dart';
 import 'package:idris/data/rewind.dart';
 
 Track track(String id, {String artist = 'The Marías - Topic'}) => Track(
@@ -262,5 +264,23 @@ void main() {
           .get(),
       isEmpty,
     );
+  });
+
+  test('Rewind reads afresh each time it opens', () async {
+    final c = ProviderContainer(
+      overrides: [libraryProvider.overrideWithValue(library)],
+    );
+    addTearDown(c.dispose);
+    Future<int> open() async {
+      final sub = c.listen(rewindProvider(RewindPeriod.all), (_, _) {});
+      final s = await c.read(rewindProvider(RewindPeriod.all).future);
+      sub.close();
+      await Future<void>.delayed(Duration.zero);
+      return s.plays;
+    }
+
+    expect(await open(), 0);
+    await listen(track('a'), DateTime.now(), 40);
+    expect(await open(), 1);
   });
 }

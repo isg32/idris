@@ -538,8 +538,11 @@ class Library {
   /// cut there rather than filling the phone.
   static const maxImportedListens = 2000000;
 
-  /// The playlist IDs (and pinned flags) in an export.
-  static List<({String id, bool pinned})> parseExport(String json) {
+  /// The playlists in an export: ID, pinned, and the title it had then
+  /// (to name it while it's fetched again).
+  static List<({String id, bool pinned, String title})> parseExport(
+    String json,
+  ) {
     final data = jsonDecode(json);
     if (data is! Map || data['app'] != 'idris') {
       throw const FormatException('Not an Idris library file');
@@ -549,7 +552,11 @@ class Library {
     return [
       for (final p in list)
         if (p is Map && p['id'] is String)
-          (id: p['id'] as String, pinned: p['pinned'] == true),
+          (
+            id: p['id'] as String,
+            pinned: p['pinned'] == true,
+            title: p['title'] is String ? p['title'] as String : '',
+          ),
     ];
   }
 }

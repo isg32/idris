@@ -116,7 +116,12 @@ GoRouter buildRouter({required bool onboarded}) => GoRouter(
               key: state.pageKey,
               child: const RewindPage(),
             )
-          : CupertinoPage<void>(key: state.pageKey, child: const RewindPage()),
+          : CupertinoPage<void>(
+              key: state.pageKey,
+              child: state.extra is String
+                  ? RewindPage(from: state.extra! as String)
+                  : const RewindPage(),
+            ),
     ),
     GoRoute(
       parentNavigatorKey: _rootKey,

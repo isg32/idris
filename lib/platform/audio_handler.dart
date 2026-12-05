@@ -153,6 +153,13 @@ class IdrisAudioHandler extends BaseAudioHandler with SeekHandler {
     update: library.setListened,
   );
 
+  /// Saves the time heard of the track playing now (normally saved every
+  /// 10 s), so Rewind opens on the very latest.
+  Future<void> saveListening() {
+    _listens.flush();
+    return _listens.idle;
+  }
+
   /// Looks up each track's lyrics as it starts, so they're ready (and
   /// kept for offline) before anyone opens them.
   LyricsService? lyrics;

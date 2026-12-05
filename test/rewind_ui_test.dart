@@ -1,10 +1,15 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:idris/app/router.dart';
+import 'package:idris/core/format.dart';
 import 'package:idris/data/providers.dart';
 import 'package:idris/data/rewind.dart';
+import 'package:idris/features/rewind/rewind_generating.dart';
 import 'package:idris/features/rewind/rewind_page.dart';
 import 'package:idris/features/rewind/rewind_story.dart';
+import 'package:idris/features/settings/about_page.dart';
 import 'package:idris/platform/audio_handler.dart';
 
 class _NoSession extends SessionNotifier {
@@ -71,6 +76,9 @@ void main() {
         child: CupertinoApp(home: child),
       ),
     );
+    await t.pump();
+    // Past "Generating your Rewind".
+    await t.pump(rewindIntro);
     await t.pump();
   }
 
@@ -150,4 +158,71 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('seven taps on the icon in About open Rewind', (t) async {
+    t.view.physicalSize = const Size(390, 844) * 2;
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const AboutPage()),
+        GoRoute(
+          path: Routes.rewind,
+          builder: (_, state) => Text('REWIND OPEN FROM ${state.extra}'),
+        ),
+      ],
+    );
+    await t.pumpWidget(CupertinoApp.router(routerConfig: router));
+    final icon = find.byType(Image).first;
+    Future<void> taps(int n) async {
+      for (var i = 0; i < n; i++) {
+        await t.tap(icon);
+        await t.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    await taps(6);
+    expect(find.textContaining('REWIND OPEN'), findsNothing);
+    // A pause starts the count again.
+    await t.pump(const Duration(seconds: 2));
+    await taps(1);
+    expect(find.textContaining('REWIND OPEN'), findsNothing);
+    await taps(rewindTaps - 1);
+    await t.pumpAndSettle();
+    expect(find.text('REWIND OPEN FROM About'), findsOneWidget);
+  });
+
+  test('a short listen reads in seconds, not 0m', () {
+    expect(VFormat.hm(const Duration(seconds: 41)), '41s');
+    expect(VFormat.hm(Duration.zero), '0m');
+    expect(VFormat.hm(const Duration(minutes: 95)), '1h 35m');
+    // Rewind's total: seconds while small, so every song moves it.
+    expect(VFormat.listened(const Duration(seconds: 175)), '2:55');
+    expect(VFormat.listened(const Duration(seconds: 5)), '0:05');
+    expect(VFormat.listened(const Duration(minutes: 1284)), '1,284');
+  });
+
+  testWidgets('Rewind opens on "Generating your Rewind"', (t) async {
+    t.view.physicalSize = const Size(390, 844) * 2;
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionProvider.overrideWith(_NoSession.new),
+          rewindProvider.overrideWith((ref, p) => Stream.value(stats(p))),
+        ],
+        child: const CupertinoApp(home: RewindPage()),
+      ),
+    );
+    await t.pump();
+    // Worked out already, but the moment shows first.
+    expect(find.text('Generating your Rewind'), findsOneWidget);
+    expect(find.text('No One Noticed'), findsNothing);
+    await t.pump(rewindIntro);
+    await t.pump();
+    expect(find.text('Generating your Rewind'), findsNothing);
+    expect(find.text('No One Noticed'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
 }

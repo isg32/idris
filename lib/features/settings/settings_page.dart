@@ -475,14 +475,54 @@ Future<void> _import(BuildContext context, WidgetRef ref) async {
     if (listens.isNotEmpty && context.mounted) {
       await _offerHistory(context, library, listens);
     }
+    if (items.isEmpty) {
+      if (!context.mounted) return;
+      await showVSheet<void>(
+        context,
+        title: 'Import library',
+        builder: (_) => Text(
+          listens.isEmpty
+              ? 'There are no playlists in this file.'
+              : 'There are no playlists in this file, only listening history.',
+          style: VText.body,
+        ),
+      );
+      return;
+    }
+    // Each playlist is fetched from YouTube again, which takes a few
+    // seconds each: show it happening, and say how it went.
+    final progress = ValueNotifier(_Importing(total: items.length));
+    if (context.mounted) {
+      unawaited(
+        showVSheet<void>(
+          context,
+          title: 'Import library',
+          builder: (sheet) => ValueListenableBuilder(
+            valueListenable: progress,
+            builder: (_, p, _) => _ImportProgress(
+              p,
+              onDone: () => Navigator.of(sheet).pop(),
+            ),
+          ),
+        ),
+      );
+    }
     for (final item in items) {
+      final name = item.title.isEmpty ? item.id : item.title;
+      progress.value = progress.value.copy(current: name);
       try {
         final id = await library.importPlaylist(await fetchPlaylist(item.id));
         if (item.pinned) await library.setPlaylistPinned(id, true);
+        progress.value = progress.value.copy(done: progress.value.done + 1);
       } on Object catch (e) {
         debugPrint('Import of ${item.id} failed: $e');
+        progress.value = progress.value.copy(
+          done: progress.value.done + 1,
+          failed: [...progress.value.failed, name],
+        );
       }
     }
+    progress.value = progress.value.copy(finished: true);
     await library.setPref('onboarded', 'true');
     ref.read(cacheManagerProvider).kick();
   } on FormatException catch (e) {
@@ -491,6 +531,87 @@ Future<void> _import(BuildContext context, WidgetRef ref) async {
       context,
       title: 'Import library',
       builder: (_) => Text(e.message, style: VText.body),
+    );
+  }
+}
+
+/// How far an import has got.
+class _Importing {
+  const _Importing({
+    required this.total,
+    this.done = 0,
+    this.current = '',
+    this.failed = const [],
+    this.finished = false,
+  });
+
+  final int total;
+  final int done;
+  final String current;
+  final List<String> failed;
+  final bool finished;
+
+  _Importing copy({
+    int? done,
+    String? current,
+    List<String>? failed,
+    bool? finished,
+  }) => _Importing(
+    total: total,
+    done: done ?? this.done,
+    current: current ?? this.current,
+    failed: failed ?? this.failed,
+    finished: finished ?? this.finished,
+  );
+}
+
+/// The import sheet: each playlist as it's fetched, then how it went.
+class _ImportProgress extends StatelessWidget {
+  const _ImportProgress(this.p, {required this.onDone});
+
+  final _Importing p;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final added = p.done - p.failed.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!p.finished) ...[
+          Text(
+            'Fetching ${p.current}',
+            style: VText.inter(14, height: 1.45),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 12),
+          VBar(value: p.total == 0 ? 0 : p.done / p.total),
+          const SizedBox(height: 8),
+          Text(
+            '${p.done} of ${p.total} · you can close this; it carries on',
+            style: VText.footnote,
+          ),
+        ] else ...[
+          Text(
+            added == 0
+                ? 'None of the playlists could be fetched.'
+                : 'Added ${VFormat.count(added, 'playlist')}.',
+            style: VText.inter(14, height: 1.45),
+          ),
+          if (p.failed.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Couldn\'t fetch ${p.failed.join(', ')}. A playlist that\'s '
+              'private or deleted can\'t be fetched; otherwise check the '
+              'connection and import again (nothing is added twice).',
+              style: VText.footnote,
+            ),
+          ],
+        ],
+        const SizedBox(height: 18),
+        VButton.primary(p.finished ? 'Done' : 'Close', onPressed: onDone),
+      ],
     );
   }
 }

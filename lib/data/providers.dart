@@ -183,9 +183,17 @@ final artworkProvider = FutureProvider.family<File?, String>((ref, videoId) {
 // ------------------------------------------------------------------- rewind
 
 /// A period's listening, live: again with every listen added or grown.
-final rewindProvider = StreamProvider.family<RewindStats, RewindPeriod>(
-  (ref, period) => Rewind(ref.watch(libraryProvider).db).watch(period),
-);
+final rewindProvider = StreamProvider.autoDispose
+    .family<RewindStats, RewindPeriod>((ref, period) async* {
+      // Each time Rewind is opened it starts fresh (nothing kept from the
+      // last time, autoDispose), with the song playing now saved first.
+      try {
+        await ref.read(audioHandlerProvider).saveListening();
+      } on Object catch (e) {
+        debugPrint('Saving the listen before Rewind failed: $e');
+      }
+      yield* Rewind(ref.watch(libraryProvider).db).watch(period);
+    });
 
 /// Whether it's 11:11 to 11:15 (morning or evening), when Rewind opens.
 final rewindOpenProvider = StreamProvider<bool>((ref) {

@@ -5,11 +5,24 @@ import 'package:intl/intl.dart';
 abstract final class VFormat {
   /// `2h 24m`, `45m`, `3h`.
   static String hm(Duration d) {
+    // Under a minute, the seconds: a 40 s listen isn't "0m".
+    if (d > Duration.zero && d < const Duration(minutes: 1)) {
+      return '${d.inSeconds}s';
+    }
     final h = d.inHours;
     final m = d.inMinutes.remainder(60);
     if (h == 0) return '${m}m';
     if (m == 0) return '${h}h';
     return '${h}h ${m}m';
+  }
+
+  /// Rewind's big number of minutes listened: `2:54` while under ten
+  /// minutes (so each song moves it, not only every whole minute), then
+  /// whole minutes, `1,284`.
+  static String listened(Duration d) {
+    if (d >= const Duration(minutes: 10)) return thousands(d.inMinutes);
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '${d.inMinutes}:$s';
   }
 
   /// `2h 24m` from minutes.
