@@ -57,6 +57,9 @@ class PlaylistError implements Exception {
     'This playlist is private or unavailable. Make it public or unlisted.',
   );
   static const offline = PlaylistError('No network. Try again when online.');
+  static const busy = PlaylistError(
+    'YouTube is turning requests away for now. Try again in a few minutes.',
+  );
 
   @override
   String toString() => message;
@@ -77,7 +80,11 @@ Future<YtPlaylist> fetchPlaylist(String idOrUrl) async {
       meta = await yt.playlists.get(id);
     } on Object catch (e) {
       debugPrint('Playlist lookup failed: $e');
-      throw _isNetwork(e) ? PlaylistError.offline : PlaylistError.unavailable;
+      throw _isNetwork(e)
+          ? PlaylistError.offline
+          : _isLimited(e)
+          ? PlaylistError.busy
+          : PlaylistError.unavailable;
     }
     // Idris's own reader first (it knows YouTube's current page format),
     // then youtube_explode's.
@@ -122,6 +129,16 @@ Future<YtPlaylist> fetchPlaylist(String idOrUrl) async {
 
 /// Titles YouTube gives videos that can't be played.
 const _unplayable = {'[Deleted video]', '[Private video]'};
+
+/// YouTube refusing for a while (too many requests, or "confirm you're not
+/// a bot"), not the playlist being private.
+bool _isLimited(Object e) {
+  if (e is RequestLimitExceededException) return true;
+  final s = e.toString();
+  return s.contains('429') ||
+      s.contains('not a bot') ||
+      s.contains('Sign in to confirm');
+}
 
 bool _isNetwork(Object e) {
   final s = e.toString();

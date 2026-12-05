@@ -35,25 +35,70 @@ bool _isPublicV6(InternetAddress a) {
   return a.rawAddress.first & 0xe0 == 0x20;
 }
 
+/// How long a connection over the preferred family gets before Idris gives
+/// up on it and connects normally.
+const preferredTry = Duration(seconds: 4);
+
+/// Until when the preferred family is skipped, after it failed where a
+/// normal connection worked (a network that hands out IPv6 addresses but
+/// doesn't route them): so each request doesn't wait [preferredTry] again.
+DateTime _skipPreferredUntil = DateTime(0);
+
 /// An [HttpClient] that connects over [preferredFamily] when the host has
-/// an address of that family, and normally otherwise.
-HttpClient youtubeHttpClient() => HttpClient()
+/// an address of that family, and normally otherwise, or when that fails.
+HttpClient youtubeHttpClient({
+  Future<InternetAddressType> Function() family = preferredFamily,
+}) => HttpClient()
   ..connectionFactory = (uri, proxyHost, proxyPort) async {
-    final family = await preferredFamily();
-    List<InternetAddress> addresses = const [];
-    try {
-      addresses = await InternetAddress.lookup(uri.host, type: family);
-    } on SocketException {
-      // None of that family: connect normally below.
-    }
     final port = uri.hasPort ? uri.port : (uri.scheme == 'https' ? 443 : 80);
-    final Object target = addresses.isNotEmpty ? addresses.first : uri.host;
-    final raw = await Socket.startConnect(target, port);
-    if (uri.scheme != 'https') return raw;
-    final secure = raw.socket.then(
-      (s) => SecureSocket.secure(s, host: uri.host),
-    );
-    return ConnectionTask.fromSocket(secure, raw.cancel);
+    List<InternetAddress> addresses = const [];
+    if (DateTime.now().isAfter(_skipPreferredUntil)) {
+      try {
+        addresses = await InternetAddress.lookup(uri.host, type: await family());
+      } on SocketException {
+        // None of that family: connect normally below.
+      }
+    }
+    var cancelled = false;
+    ConnectionTask<Socket>? current;
+
+    Future<Socket> connect() async {
+      for (final a in addresses.take(2)) {
+        if (cancelled) break;
+        try {
+          final task = await Socket.startConnect(a, port);
+          current = task;
+          return await task.socket.timeout(
+            preferredTry,
+            onTimeout: () {
+              task.cancel();
+              throw SocketException('Timed out', address: a, port: port);
+            },
+          );
+        } on SocketException {
+          // Try the next, then normally.
+        }
+      }
+      if (cancelled) throw const SocketException('Cancelled');
+      final task = await Socket.startConnect(uri.host, port);
+      current = task;
+      final socket = await task.socket;
+      if (addresses.isNotEmpty) {
+        _skipPreferredUntil = DateTime.now().add(const Duration(minutes: 10));
+      }
+      return socket;
+    }
+
+    Future<Socket> open() async {
+      final s = await connect();
+      if (uri.scheme != 'https') return s;
+      return SecureSocket.secure(s, host: uri.host);
+    }
+
+    return ConnectionTask.fromSocket(open(), () {
+      cancelled = true;
+      current?.cancel();
+    });
   };
 
 /// The same route as a `package:http` client, for youtube_explode.

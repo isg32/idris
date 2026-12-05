@@ -491,38 +491,24 @@ Future<void> _import(BuildContext context, WidgetRef ref) async {
     }
     // Each playlist is fetched from YouTube again, which takes a few
     // seconds each: show it happening, and say how it went.
-    final progress = ValueNotifier(_Importing(total: items.length));
+    final run = _ImportRun(library, items);
     if (context.mounted) {
       unawaited(
         showVSheet<void>(
           context,
           title: 'Import library',
           builder: (sheet) => ValueListenableBuilder(
-            valueListenable: progress,
+            valueListenable: run.state,
             builder: (_, p, _) => _ImportProgress(
               p,
+              onRetry: () => unawaited(run.retry()),
               onDone: () => Navigator.of(sheet).pop(),
             ),
           ),
         ),
       );
     }
-    for (final item in items) {
-      final name = item.title.isEmpty ? item.id : item.title;
-      progress.value = progress.value.copy(current: name);
-      try {
-        final id = await library.importPlaylist(await fetchPlaylist(item.id));
-        if (item.pinned) await library.setPlaylistPinned(id, true);
-        progress.value = progress.value.copy(done: progress.value.done + 1);
-      } on Object catch (e) {
-        debugPrint('Import of ${item.id} failed: $e');
-        progress.value = progress.value.copy(
-          done: progress.value.done + 1,
-          failed: [...progress.value.failed, name],
-        );
-      }
-    }
-    progress.value = progress.value.copy(finished: true);
+    await run.start();
     await library.setPref('onboarded', 'true');
     ref.read(cacheManagerProvider).kick();
   } on FormatException catch (e) {
@@ -535,52 +521,133 @@ Future<void> _import(BuildContext context, WidgetRef ref) async {
   }
 }
 
+typedef _Item = ({String id, bool pinned, String title});
+
+/// An import: each playlist fetched from YouTube and added, the ones that
+/// fail tried once more on their own, then again whenever asked.
+class _ImportRun {
+  _ImportRun(this.library, this.items)
+    : state = ValueNotifier(_Importing(total: items.length));
+
+  final Library library;
+  final List<_Item> items;
+  final ValueNotifier<_Importing> state;
+
+  /// Every playlist, then (after a breath) the ones that failed, once.
+  Future<void> start() async {
+    await _fetch(items);
+    if (state.value.failed.isNotEmpty) {
+      await Future<void>.delayed(const Duration(seconds: 4));
+      await _fetch([for (final f in state.value.failed) f.item], again: true);
+    }
+    state.value = state.value.copy(finished: true);
+  }
+
+  /// Tries the failed ones again (the sheet's Try again).
+  Future<void> retry() async {
+    final failed = [for (final f in state.value.failed) f.item];
+    if (failed.isEmpty || !state.value.finished) return;
+    state.value = state.value.copy(finished: false);
+    await _fetch(failed, again: true);
+    state.value = state.value.copy(finished: true);
+  }
+
+  Future<void> _fetch(List<_Item> list, {bool again = false}) async {
+    state.value = state.value.copy(
+      done: 0,
+      total: list.length,
+      retrying: again,
+      failed: const [],
+    );
+    for (final item in list) {
+      state.value = state.value.copy(current: _name(item));
+      String? why;
+      try {
+        final id = await library.importPlaylist(await fetchPlaylist(item.id));
+        if (item.pinned) await library.setPlaylistPinned(id, true);
+      } on PlaylistError catch (e) {
+        why = e.message;
+      } on Object catch (e) {
+        debugPrint('Import of ${item.id} failed: $e');
+        why = 'Something went wrong fetching it.';
+      }
+      final p = state.value;
+      state.value = p.copy(
+        done: p.done + 1,
+        added: why == null ? p.added + 1 : p.added,
+        failed: why == null ? p.failed : [...p.failed, (item: item, why: why)],
+      );
+    }
+  }
+}
+
+String _name(_Item i) => i.title.isEmpty ? i.id : i.title;
+
 /// How far an import has got.
 class _Importing {
   const _Importing({
     required this.total,
     this.done = 0,
+    this.added = 0,
     this.current = '',
     this.failed = const [],
+    this.retrying = false,
     this.finished = false,
   });
 
+  /// In this pass (all of them, or the ones being tried again).
   final int total;
   final int done;
+
+  /// Added so far, over every pass.
+  final int added;
   final String current;
-  final List<String> failed;
+
+  /// Failed in the latest pass, and why.
+  final List<({_Item item, String why})> failed;
+  final bool retrying;
   final bool finished;
 
   _Importing copy({
+    int? total,
     int? done,
+    int? added,
     String? current,
-    List<String>? failed,
+    List<({_Item item, String why})>? failed,
+    bool? retrying,
     bool? finished,
   }) => _Importing(
-    total: total,
+    total: total ?? this.total,
     done: done ?? this.done,
+    added: added ?? this.added,
     current: current ?? this.current,
     failed: failed ?? this.failed,
+    retrying: retrying ?? this.retrying,
     finished: finished ?? this.finished,
   );
 }
 
-/// The import sheet: each playlist as it's fetched, then how it went.
+/// The import sheet: each playlist as it's fetched, then how it went, with
+/// the reason for any that couldn't be (grouped) and Try again.
 class _ImportProgress extends StatelessWidget {
-  const _ImportProgress(this.p, {required this.onDone});
+  const _ImportProgress(this.p, {required this.onRetry, required this.onDone});
 
   final _Importing p;
+  final VoidCallback onRetry;
   final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context) {
-    final added = p.done - p.failed.length;
+    final byReason = <String, List<String>>{};
+    for (final f in p.failed) {
+      (byReason[f.why] ??= []).add(_name(f.item));
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!p.finished) ...[
           Text(
-            'Fetching ${p.current}',
+            '${p.retrying ? 'Trying again: ' : 'Fetching '}${p.current}',
             style: VText.inter(14, height: 1.45),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -594,23 +661,31 @@ class _ImportProgress extends StatelessWidget {
           ),
         ] else ...[
           Text(
-            added == 0
+            p.added == 0
                 ? 'None of the playlists could be fetched.'
-                : 'Added ${VFormat.count(added, 'playlist')}.',
+                : p.failed.isEmpty
+                ? 'Added ${VFormat.count(p.added, 'playlist')}.'
+                : 'Added ${VFormat.count(p.added, 'playlist')}; '
+                      '${p.failed.length} couldn\'t be fetched.',
             style: VText.inter(14, height: 1.45),
           ),
-          if (p.failed.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Couldn\'t fetch ${p.failed.join(', ')}. A playlist that\'s '
-              'private or deleted can\'t be fetched; otherwise check the '
-              'connection and import again (nothing is added twice).',
-              style: VText.footnote,
-            ),
+          for (final MapEntry(key: why, value: names) in byReason.entries) ...[
+            const SizedBox(height: 10),
+            Text(why, style: VText.inter(13, weight: 600)),
+            const SizedBox(height: 2),
+            Text(names.join(', '), style: VText.footnote),
           ],
         ],
         const SizedBox(height: 18),
-        VButton.primary(p.finished ? 'Done' : 'Close', onPressed: onDone),
+        if (p.finished && p.failed.isNotEmpty) ...[
+          VButton.primary(
+            'Try again (${p.failed.length})',
+            onPressed: onRetry,
+          ),
+          const SizedBox(height: 10),
+          VButton.secondary('Done', onPressed: onDone),
+        ] else
+          VButton.primary(p.finished ? 'Done' : 'Close', onPressed: onDone),
       ],
     );
   }

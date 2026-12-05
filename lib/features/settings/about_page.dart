@@ -11,11 +11,11 @@ import '../../platform/crash_log.dart';
 import '../rewind/rewind_page.dart';
 
 /// The version shown in About (keep in step with pubspec.yaml).
-const String kAppVersion = '2.5.1';
+const String kAppVersion = '2.5.2';
 
 /// The build number (pubspec.yaml's `+N`): what the Linux updater compares
 /// (Android compares its own versionCode, which is built from it).
-const int kAppBuild = 23;
+const int kAppBuild = 24;
 
 /// Taps on the icon in About that open Rewind.
 const rewindTaps = 7;
